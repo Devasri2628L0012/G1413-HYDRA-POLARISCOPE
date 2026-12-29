@@ -36,9 +36,38 @@
     },
   ];
 
+  const PROGRESS_KEY = "hydra_polariscope_progress";
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(PROGRESS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          unlockedLevel: Math.max(1, Math.min(LEVELS.length, Number(parsed.unlockedLevel) || 1)),
+          completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
+          bestScores: parsed.bestScores && typeof parsed.bestScores === "object" ? parsed.bestScores : {},
+        };
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return { unlockedLevel: 1, completedLevels: [], bestScores: {} };
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  let progress = loadProgress();
+
   const context = {
     level: 1,
-    selectedLevel: 1,
+    selectedLevel: progress.unlockedLevel,
     totalLevels: LEVELS.length,
     score: 0,
     timeRemaining: null,
@@ -98,7 +127,23 @@
 
   function completeCurrentLevel() {
     sound.playSuccess();
-    context.score += context.level * 100;
+    const timeBonus = context.timeRemaining ? Math.round(context.timeRemaining * 4) : 0;
+    const levelScore = context.level * 150 + timeBonus;
+    context.score += levelScore;
+
+    if (!progress.completedLevels.includes(context.level)) {
+      progress.completedLevels.push(context.level);
+    }
+    const prevBest = progress.bestScores[context.level] || 0;
+    if (levelScore > prevBest) {
+      progress.bestScores[context.level] = levelScore;
+    }
+    if (context.level >= progress.unlockedLevel && context.level < context.totalLevels) {
+      progress.unlockedLevel = context.level + 1;
+    }
+    context.selectedLevel = Math.min(progress.unlockedLevel, context.level + 1);
+    saveProgress();
+
     if (context.level >= context.totalLevels) {
       stateManager.transition(GAME_STATES.VICTORY);
     } else {
@@ -184,11 +229,22 @@
       renderLevelSelectPanel(overlayEl, {
         levels: LEVELS,
         selectedLevel: context.selectedLevel,
+        unlockedLevel: progress.unlockedLevel,
+        completedLevels: progress.completedLevels,
+        bestScores: progress.bestScores,
         onHover: () => sound.playHover(),
         onSelectLevel: (levelId) => {
+          if (levelId > progress.unlockedLevel) return;
           sound.playClick();
           context.selectedLevel = levelId;
           showMenuView("MAIN");
+        },
+        onResetProgress: () => {
+          sound.playClick();
+          progress = { unlockedLevel: 1, completedLevels: [], bestScores: {} };
+          context.selectedLevel = 1;
+          saveProgress();
+          showMenuView("LEVEL_SELECT");
         },
         onBack: () => {
           sound.playClick();

@@ -184,42 +184,98 @@ function renderInstructionsPanel(container, { onBack, onHover }) {
 /**
  * Renders the Level Selection panel.
  */
-function renderLevelSelectPanel(container, { levels, selectedLevel, onSelectLevel, onBack, onHover }) {
+function renderLevelSelectPanel(
+  container,
+  {
+    levels,
+    selectedLevel,
+    unlockedLevel = 1,
+    completedLevels = [],
+    bestScores = {},
+    onSelectLevel,
+    onResetProgress,
+    onBack,
+    onHover,
+  }
+) {
   const grid = createElement("div", "level-grid");
 
   for (const lvl of levels) {
-    const isSelected = lvl.id === selectedLevel;
-    const item = createElement("button", `level-card ${isSelected ? "is-selected" : ""}`);
+    const isUnlocked = lvl.id <= unlockedLevel;
+    const isSelected = lvl.id === selectedLevel && isUnlocked;
+    const isCompleted = completedLevels.includes(lvl.id);
+    const best = bestScores[lvl.id];
+
+    const classes = [
+      "level-card",
+      isSelected ? "is-selected" : "",
+      !isUnlocked ? "is-locked" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    const item = createElement("button", classes);
     item.type = "button";
+    item.disabled = !isUnlocked;
 
     const header = createElement("div", "level-card-head");
-    header.appendChild(createElement("span", "level-code", `0${lvl.id}`));
-    header.appendChild(createElement("span", "level-diff", lvl.difficulty));
+    header.appendChild(
+      createElement(
+        "span",
+        "level-code",
+        isUnlocked ? `0${lvl.id}${isCompleted ? " • CLEARED" : ""}` : `0${lvl.id} • LOCKED`
+      )
+    );
+    header.appendChild(
+      createElement(
+        "span",
+        "level-diff",
+        best ? `${lvl.difficulty} • BEST ${best}` : lvl.difficulty
+      )
+    );
 
     item.appendChild(header);
     item.appendChild(createElement("div", "level-name", lvl.name));
-    item.appendChild(createElement("div", "level-desc", lvl.description));
+    item.appendChild(
+      createElement(
+        "div",
+        "level-desc",
+        isUnlocked ? lvl.description : `Complete Level 0${lvl.id - 1} to unlock this stage.`
+      )
+    );
 
-    item.addEventListener("click", () => onSelectLevel(lvl.id));
-    if (onHover) item.addEventListener("mouseenter", onHover);
+    if (isUnlocked) {
+      item.addEventListener("click", () => onSelectLevel(lvl.id));
+      if (onHover) item.addEventListener("mouseenter", onHover);
+    }
     grid.appendChild(item);
   }
 
+  const actions = [];
+  if (onResetProgress) {
+    actions.push({
+      code: "RST",
+      label: "Reset Progress",
+      variant: "danger",
+      onClick: onResetProgress,
+      onHover,
+    });
+  }
+  actions.push({
+    code: "00",
+    label: "Back to Menu",
+    variant: "secondary",
+    onClick: onBack,
+    onHover,
+  });
+
   renderOverlayScreen(container, {
-    badge: "SECTOR // LEVEL_MATRIX",
+    badge: `SECTOR // UNLOCKED ${unlockedLevel}/${levels.length}`,
     title: "LEVEL SELECTION",
-    subtitle: "Choose a logic circuit to initialize",
+    subtitle: "Choose an unlocked logic circuit to initialize",
     bodyContent: grid,
     cardClass: "overlay-card--logic",
-    actions: [
-      {
-        code: "00",
-        label: "Back to Menu",
-        variant: "secondary",
-        onClick: onBack,
-        onHover,
-      },
-    ],
+    actions,
   });
 }
 

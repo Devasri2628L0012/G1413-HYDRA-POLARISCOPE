@@ -318,6 +318,18 @@ body {
   background: rgba(14, 165, 233, 0.14);
 }
 
+.level-card.is-locked {
+  opacity: 0.48;
+  cursor: not-allowed;
+  border-color: rgba(148, 163, 184, 0.14);
+}
+
+.level-card.is-locked:hover {
+  transform: none;
+  border-color: rgba(148, 163, 184, 0.14);
+  background: rgba(30, 41, 59, 0.7);
+}
+
 .level-card-head {
   display: flex;
   justify-content: space-between;

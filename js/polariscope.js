@@ -29,7 +29,7 @@ function createPolariscopeArray(level = 1) {
       justLocked: false,
       rotationDir: 0, // -1 = CCW, +1 = CW
       feedbackGlow: 0,
-      driftSpeed: level >= 3 ? (idx % 2 === 0 ? 0.055 : -0.055) : 0,
+      driftSpeed: level >= 3 ? (idx % 2 === 0 ? 1 : -1) * (0.055 + (level - 3) * 0.025) : 0,
     };
   });
 
