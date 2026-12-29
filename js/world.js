@@ -138,19 +138,32 @@ function createDeltaWorldRenderer() {
     ctx.restore();
   }
 
-  function drawAllBridges(ctx, width, height, time) {
-    const bridgeSpots = [
-      { canalIndex: 0, xFrac: 0.3, angle: 0.18 },
-      { canalIndex: 1, xFrac: 0.72, angle: -0.15 },
-      { canalIndex: 2, xFrac: 0.26, angle: -0.12 },
-      { canalIndex: 3, xFrac: 0.68, angle: 0.2 },
-    ];
+  const bridgeSpots = [
+    { canalIndex: 0, xFrac: 0.3, angle: 0.18 },
+    { canalIndex: 1, xFrac: 0.72, angle: -0.15 },
+    { canalIndex: 2, xFrac: 0.26, angle: -0.12 },
+    { canalIndex: 3, xFrac: 0.68, angle: 0.2 },
+  ];
 
-    for (const spot of bridgeSpots) {
+  function getBridges(width, height, time) {
+    return bridgeSpots.map((spot) => {
       const canal = canalDefs[spot.canalIndex];
-      const bx = width * spot.xFrac;
-      const by = getCanalY(canal, bx, width, height, time);
-      drawTransparentBridge(ctx, bx, by, 78, Math.PI / 2 + spot.angle, 22);
+      const x = width * spot.xFrac;
+      const y = getCanalY(canal, x, width, height, time);
+      return {
+        x,
+        y,
+        length: 78,
+        angle: Math.PI / 2 + spot.angle,
+        bridgeWidth: 22,
+      };
+    });
+  }
+
+  function drawAllBridges(ctx, width, height, time) {
+    const bridges = getBridges(width, height, time);
+    for (const b of bridges) {
+      drawTransparentBridge(ctx, b.x, b.y, b.length, b.angle, b.bridgeWidth);
     }
   }
 
@@ -266,5 +279,6 @@ function createDeltaWorldRenderer() {
 
   return {
     render,
+    getBridges,
   };
 }
