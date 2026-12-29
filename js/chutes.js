@@ -28,8 +28,12 @@ function createOutputChuteSystem(level = 1) {
   let splitRatio = 0.5;
   let overflowTimer = 0;
   let demandPhase = 0;
+  let unstableAccum = 0;
+  let lastImbalance = 0;
+  let lastSignedDiff = 0;
   const dynamicShift = level >= 3;
   const OVERFLOW_GRACE_SECONDS = 3.2;
+  const IMBALANCE_THRESHOLD = 0.32;
 
   const chutes = [
     {
@@ -102,10 +106,28 @@ function createOutputChuteSystem(level = 1) {
       overflowTimer = Math.max(0, overflowTimer - dt * 1.5);
     }
 
+    lastSignedDiff = chutes[0].currentFlow - chutes[1].currentFlow;
+    lastImbalance = Math.abs(lastSignedDiff);
+    const isUnstable = lastImbalance > IMBALANCE_THRESHOLD || anyOverflow;
+
+    let penaltyTriggered = false;
+    if (isUnstable) {
+      unstableAccum += dt;
+      if (unstableAccum >= 1.2) {
+        unstableAccum -= 1.2;
+        penaltyTriggered = true;
+      }
+    } else {
+      unstableAccum = 0;
+    }
+
     return {
       overflowed: overflowTimer >= OVERFLOW_GRACE_SECONDS,
       anyOverflow,
       overflowProgress: Math.min(1, overflowTimer / OVERFLOW_GRACE_SECONDS),
+      imbalance: lastImbalance,
+      isUnstable,
+      penaltyTriggered,
     };
   }
 
@@ -221,10 +243,82 @@ function createOutputChuteSystem(level = 1) {
     ctx.restore();
   }
 
+  function drawBalanceMeter(ctx, width, height) {
+    const cx = width - 86;
+    const cy = height * 0.5;
+    const boxW = 132;
+    const boxH = 44;
+    const left = cx - boxW / 2;
+    const top = cy - boxH / 2;
+    const isUnstable = lastImbalance > IMBALANCE_THRESHOLD;
+
+    ctx.save();
+
+    ctx.fillStyle = "rgba(13, 20, 34, 0.9)";
+    ctx.beginPath();
+    ctx.roundRect(left, top, boxW, boxH, 8);
+    ctx.fill();
+
+    ctx.strokeStyle = isUnstable ? "#f87171" : "rgba(56, 189, 248, 0.45)";
+    ctx.lineWidth = isUnstable ? 1.8 : 1.2;
+    ctx.stroke();
+
+    // Header
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+    ctx.textAlign = "left";
+    ctx.fillText("BALANCE Δ", left + 8, top + 14);
+
+    ctx.fillStyle = isUnstable ? "#fca5a5" : "#6ee7b7";
+    ctx.textAlign = "right";
+    ctx.fillText(
+      isUnstable ? `UNSTABLE ${lastImbalance.toFixed(2)}` : `${lastImbalance.toFixed(2)} OK`,
+      left + boxW - 8,
+      top + 14
+    );
+
+    // Center-zero meter track
+    const trackX = left + 12;
+    const trackY = top + 25;
+    const trackW = boxW - 24;
+    const trackH = 8;
+
+    ctx.fillStyle = "rgba(30, 41, 59, 0.95)";
+    ctx.beginPath();
+    ctx.roundRect(trackX, trackY, trackW, trackH, 4);
+    ctx.fill();
+
+    // Stable center band
+    const safeFrac = Math.min(1, IMBALANCE_THRESHOLD / 0.7);
+    const bandW = trackW * safeFrac;
+    ctx.fillStyle = "rgba(52, 211, 153, 0.28)";
+    ctx.fillRect(cx - bandW / 2, trackY, bandW, trackH);
+
+    // Center tick
+    ctx.strokeStyle = "rgba(226, 232, 240, 0.5)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx, trackY - 2);
+    ctx.lineTo(cx, trackY + trackH + 2);
+    ctx.stroke();
+
+    // Needle position (-0.7 .. +0.7 mapped to track)
+    const norm = Math.max(-1, Math.min(1, lastSignedDiff / 0.7));
+    const needleX = cx + norm * (trackW / 2 - 3);
+    ctx.fillStyle = isUnstable ? "#ef4444" : "#38bdf8";
+    ctx.beginPath();
+    ctx.arc(needleX, trackY + trackH / 2, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function render(ctx, width, height, time) {
     for (const chute of chutes) {
       drawChute(ctx, chute, width, height, time);
     }
+
+    drawBalanceMeter(ctx, width, height);
 
     if (overflowTimer > 0.05) {
       const pct = Math.min(1, overflowTimer / OVERFLOW_GRACE_SECONDS);

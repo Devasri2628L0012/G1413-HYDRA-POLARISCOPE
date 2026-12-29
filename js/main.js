@@ -386,6 +386,15 @@
               stateManager.transition(GAME_STATES.GAME_OVER);
               return;
             }
+            if (chuteStatus.penaltyTriggered && context.level >= 2) {
+              context.score = Math.max(0, context.score - 15);
+              updateHUDScore(context.score);
+              if (context.timeRemaining !== null) {
+                context.timeRemaining = Math.max(0, context.timeRemaining - 1.5);
+                updateHUDTimer(context.timeRemaining);
+              }
+              sound.playError();
+            }
             chutesBalanced = context.chuteSystem.isBalanced();
           }
 

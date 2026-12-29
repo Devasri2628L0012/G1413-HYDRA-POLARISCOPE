@@ -371,6 +371,13 @@ function updateHUDTimer(seconds) {
   }
 }
 
+function updateHUDScore(score) {
+  const el = document.getElementById("hud-score");
+  if (el) {
+    el.textContent = `Score: ${score}`;
+  }
+}
+
 function renderHUD(
   container,
   {
@@ -392,7 +399,9 @@ function renderHUD(
 
   const left = createElement("div", "hud-group");
   left.appendChild(createElement("span", "hud-badge", `Level ${level} / ${totalLevels}`));
-  left.appendChild(createElement("span", "hud-badge", `Score: ${score}`));
+  const scoreBadge = createElement("span", "hud-badge", `Score: ${score}`);
+  scoreBadge.id = "hud-score";
+  left.appendChild(scoreBadge);
 
   const timerBadge = createElement("span", "hud-badge", `Time: ${formatTimer(timeRemaining)}`);
   timerBadge.id = "hud-timer";
