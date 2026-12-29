@@ -198,6 +198,12 @@ function createPolariscopeArray(level = 1) {
     ctx.rotate(bridge.angle);
     ctx.globalAlpha = Math.min(1, visibility * pulse);
 
+    // Glowing photoelastic stress-line aura
+    ctx.shadowColor = isHighlighted
+      ? "rgba(52, 211, 153, 0.9)"
+      : "rgba(56, 189, 248, 0.75)";
+    ctx.shadowBlur = isHighlighted ? 14 : 6 + visibility * 6;
+
     const halfL = bridge.length / 2 - 4;
     const halfW = bridge.bridgeWidth / 2 - 2;
 
@@ -400,6 +406,19 @@ function createPolariscopeArray(level = 1) {
         : "rgba(56, 189, 248, 0.45)";
     ctx.lineWidth = isSelected ? 2.5 : 1.5;
     ctx.stroke();
+
+    // Smooth rotating outer optical ring animation
+    ctx.save();
+    ctx.rotate(time * 0.75);
+    ctx.strokeStyle = unit.locked
+      ? "rgba(52, 211, 153, 0.55)"
+      : "rgba(56, 189, 248, 0.35)";
+    ctx.lineWidth = 1.25;
+    ctx.setLineDash([6, 8]);
+    ctx.beginPath();
+    ctx.arc(0, 0, UNIT_RADIUS + 4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
 
     // Rotatable cross filter (orthogonal polarizer blades)
     ctx.save();

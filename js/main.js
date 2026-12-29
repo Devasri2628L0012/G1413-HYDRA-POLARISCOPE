@@ -74,6 +74,8 @@
     elapsedInLevel: 0,
     balanceTick: 0,
     levelBreakdown: { discovery: 0, alignment: 0, throughput: 0, speedBonus: 0 },
+    performanceGrade: "A // OPTIMAL",
+    failureReason: "The logic beam lost alignment. Reinitialize?",
     angle: 0,
     pulseTime: 0,
     lastFrameTime: 0,
@@ -159,6 +161,14 @@
       context.levelBreakdown.throughput +
       alignmentBonus +
       speedBonus;
+
+    if (highPrecision === filterCount && speedBonus >= 120) {
+      context.performanceGrade = "S // MASTER";
+    } else if (highPrecision >= Math.max(1, filterCount - 1)) {
+      context.performanceGrade = "A // OPTIMAL";
+    } else {
+      context.performanceGrade = "B // STABLE";
+    }
 
     if (!progress.completedLevels.includes(context.level)) {
       progress.completedLevels.push(context.level);
@@ -378,6 +388,7 @@
           onCompleteLevel: completeCurrentLevel,
           onGameOver: () => {
             sound.playError();
+            context.failureReason = "Manual abort: Canal operations were halted.";
             stateManager.transition(GAME_STATES.GAME_OVER);
           },
         });
@@ -398,6 +409,7 @@
           updateHUDTimer(context.timeRemaining);
           if (context.timeRemaining <= 0) {
             sound.playError();
+            context.failureReason = "Time expired: Calibration was not completed before the timer ran out.";
             stateManager.transition(GAME_STATES.GAME_OVER);
             return;
           }
@@ -428,6 +440,16 @@
             const chuteStatus = context.chuteSystem.update(dt, world.getEffectiveThroughput());
             if (chuteStatus.overflowed) {
               sound.playError();
+              if (world.hasSiltedGate()) {
+                context.failureReason =
+                  "Floodgate lock failure: A silted floodgate blocked an essential canal route.";
+              } else if (chuteStatus.isUnstable) {
+                context.failureReason =
+                  "Severe water imbalance: Output chute distribution became unstable.";
+              } else {
+                context.failureReason =
+                  "Chute overflow: Water supply exceeded the safe limit.";
+              }
               stateManager.transition(GAME_STATES.GAME_OVER);
               return;
             }
@@ -579,9 +601,9 @@
         hideHUD(hudEl);
         sound.stopWater();
         renderOverlayScreen(overlayEl, {
-          badge: "OUTPUT // TRUE [1]",
+          badge: `PERFORMANCE // ${context.performanceGrade}`,
           title: `LEVEL ${context.level} COMPLETE`,
-          subtitle: "Polarization locked. Advance to the next logic stage.",
+          subtitle: "Polarization locked. Review your performance and advance.",
           cardClass: "overlay-card--logic",
           stats: [
             { label: "Discovery", value: `+${context.levelBreakdown.discovery}` },
@@ -629,9 +651,9 @@
         hideHUD(hudEl);
         sound.stopWater();
         renderOverlayScreen(overlayEl, {
-          badge: "FAULT // OVERFLOW [0]",
+          badge: "FAULT // SYSTEM HALT",
           title: "GAME OVER",
-          subtitle: "The logic beam lost alignment. Reinitialize?",
+          subtitle: context.failureReason,
           cardClass: "overlay-card--logic",
           stats: [
             { label: "Level", value: `${context.level} / ${context.totalLevels}` },
@@ -640,11 +662,11 @@
           actions: [
             {
               code: "01",
-              label: "Try Again",
+              label: "Retry",
               variant: "primary",
               onClick: () => {
                 sound.playStart();
-                resetRun(context.selectedLevel);
+                resetRun(context.level);
                 stateManager.transition(GAME_STATES.PLAYING);
               },
             },
@@ -676,7 +698,7 @@
         renderOverlayScreen(overlayEl, {
           badge: "ALL GATES // STABILIZED",
           title: "VICTORY",
-          subtitle: "All levels cleared! The Hydra Polariscope is fully aligned.",
+          subtitle: "Congratulations! You have mastered the Hydra Polariscope!",
           cardClass: "overlay-card--logic",
           stats: [
             { label: "Levels Cleared", value: context.totalLevels },

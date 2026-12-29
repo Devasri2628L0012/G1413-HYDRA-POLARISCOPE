@@ -93,6 +93,10 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     return 0.5 + 0.45 * Math.sin(phase * gate.freq + gate.phase);
   }
 
+  function hasSiltedGate() {
+    return flowConfig.floodgatesEnabled && floodgates.some((g) => g.silted);
+  }
+
   function handlePointerDown(px, py, width, height) {
     if (!flowConfig.floodgatesEnabled) return false;
     for (const gate of floodgates) {
@@ -538,6 +542,29 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
+    // Transparent bridge water-surface reflection sheen
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(-halfL, -halfW, length, bridgeWidth, 6);
+    ctx.clip();
+
+    const sheenGrad = ctx.createLinearGradient(-halfL, -halfW, halfL, halfW);
+    sheenGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
+    sheenGrad.addColorStop(0.45, "rgba(186, 230, 253, 0.22)");
+    sheenGrad.addColorStop(0.55, "rgba(224, 242, 254, 0.06)");
+    sheenGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = sheenGrad;
+    ctx.fillRect(-halfL, -halfW, length, bridgeWidth);
+
+    // Mirrored underside water reflection streaks
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-halfL + 8, halfW - 3);
+    ctx.lineTo(halfL - 8, halfW - 3);
+    ctx.stroke();
+    ctx.restore();
+
     // Structural ribs & energy nodes
     const ribs = 4;
     ctx.strokeStyle = "rgba(224, 242, 254, 0.35)";
@@ -902,6 +929,7 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     render,
     getBridges,
     handlePointerDown,
+    hasSiltedGate,
     setThroughput,
     getThroughput,
     getEffectiveThroughput,
