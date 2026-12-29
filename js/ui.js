@@ -284,7 +284,7 @@ function renderLevelSelectPanel(
  */
 function renderSoundSettingsPanel(
   container,
-  { enabled, volume, onToggleEnabled, onChangeVolume, onTestSound, onBack, onHover }
+  { enabled, volumes, onToggleEnabled, onChangeChannelVolume, onTestSound, onBack, onHover }
 ) {
   const panel = createElement("div", "logic-panel");
 
@@ -301,33 +301,42 @@ function renderSoundSettingsPanel(
   toggleRow.appendChild(toggleBtn);
   panel.appendChild(toggleRow);
 
-  // Volume slider row
-  const volRow = createElement("div", "setting-row setting-row--stack");
-  const volHeader = createElement("div", "setting-row-head");
-  volHeader.appendChild(createElement("span", "setting-label", "Signal Gain"));
-  const volValue = createElement("span", "setting-value", `${Math.round(volume * 100)}%`);
-  volHeader.appendChild(volValue);
+  const channels = [
+    { key: "master", label: "Master Gain" },
+    { key: "music", label: "Background Music" },
+    { key: "water", label: "Flowing Water" },
+    { key: "sfx", label: "Filters, Gates & Alerts" },
+  ];
 
-  const slider = document.createElement("input");
-  slider.type = "range";
-  slider.min = "0";
-  slider.max = "100";
-  slider.value = String(Math.round(volume * 100));
-  slider.className = "logic-slider";
-  slider.addEventListener("input", (e) => {
-    const nextVol = Number(e.target.value) / 100;
-    volValue.textContent = `${e.target.value}%`;
-    onChangeVolume(nextVol);
-  });
+  for (const ch of channels) {
+    const val = volumes[ch.key] ?? 0.5;
+    const row = createElement("div", "setting-row setting-row--stack");
+    const header = createElement("div", "setting-row-head");
+    header.appendChild(createElement("span", "setting-label", ch.label));
+    const valueLabel = createElement("span", "setting-value", `${Math.round(val * 100)}%`);
+    header.appendChild(valueLabel);
 
-  volRow.appendChild(volHeader);
-  volRow.appendChild(slider);
-  panel.appendChild(volRow);
+    const slider = document.createElement("input");
+    slider.type = "range";
+    slider.min = "0";
+    slider.max = "100";
+    slider.value = String(Math.round(val * 100));
+    slider.className = "logic-slider";
+    slider.addEventListener("input", (e) => {
+      const nextVol = Number(e.target.value) / 100;
+      valueLabel.textContent = `${e.target.value}%`;
+      onChangeChannelVolume(ch.key, nextVol);
+    });
+
+    row.appendChild(header);
+    row.appendChild(slider);
+    panel.appendChild(row);
+  }
 
   renderOverlayScreen(container, {
-    badge: "SYS // AUDIO_SYNTH",
+    badge: "SYS // AUDIO_MIXER",
     title: "SOUND SETTINGS",
-    subtitle: "Configure synthesized logic feedback",
+    subtitle: "Independent channel volume controls",
     bodyContent: panel,
     cardClass: "overlay-card--logic",
     actions: [

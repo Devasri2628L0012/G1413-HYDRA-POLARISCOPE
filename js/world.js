@@ -239,6 +239,7 @@ function createDeltaWorldRenderer(initialFlow = {}) {
 
   function update(dt, width = 0, height = 0) {
     flowPhase += dt * flowConfig.throughput;
+    let newlySiltedCount = 0;
 
     if (flowConfig.floodgatesEnabled) {
       for (const gate of floodgates) {
@@ -254,12 +255,14 @@ function createDeltaWorldRenderer(initialFlow = {}) {
           if (gate.cooldown <= 0) {
             gate.silted = true;
             gate.siltTimer = 9.0; // Temporarily restricts flow for 9s unless flushed
+            newlySiltedCount += 1;
           }
         }
       }
     }
 
     updateParticles(dt, width, height);
+    return newlySiltedCount;
   }
 
   function getCanalY(canal, x, width, height, phase) {

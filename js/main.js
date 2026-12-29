@@ -286,14 +286,14 @@
     if (viewName === "SOUND_SETTINGS") {
       renderSoundSettingsPanel(overlayEl, {
         enabled: sound.isEnabled(),
-        volume: sound.getVolume(),
+        volumes: sound.getVolumes(),
         onHover: () => sound.playHover(),
         onToggleEnabled: () => {
           sound.setEnabled(!sound.isEnabled());
           showMenuView("SOUND_SETTINGS");
         },
-        onChangeVolume: (vol) => {
-          sound.setVolume(vol);
+        onChangeChannelVolume: (channel, vol) => {
+          sound.setChannelVolume(channel, vol);
         },
         onTestSound: () => {
           sound.playStart();
@@ -335,6 +335,7 @@
     .register(GAME_STATES.MENU, {
       onEnter() {
         hideHUD(hudEl);
+        sound.stopWater();
         showMenuView("MAIN");
       },
       onUpdate(dt) {
@@ -358,6 +359,9 @@
         if (!context.polariscopeArray) {
           initLevelArray(context.level);
         }
+        sound.startMusic();
+        sound.startWater();
+        sound.setWaterIntensity(world.getEffectiveThroughput());
         renderHUD(hudEl, {
           level: context.level,
           totalLevels: context.totalLevels,
@@ -382,7 +386,12 @@
         context.angle += dt * (0.6 + context.level * 0.25);
         context.pulseTime += dt;
         context.elapsedInLevel += dt;
-        world.update(dt, view.width, view.height);
+
+        const newlySilted = world.update(dt, view.width, view.height);
+        if (newlySilted > 0) {
+          sound.playFloodgate("lock");
+        }
+        sound.setWaterIntensity(world.getEffectiveThroughput());
 
         if (context.timeRemaining !== null) {
           context.timeRemaining = Math.max(0, context.timeRemaining - dt);
@@ -398,9 +407,11 @@
           const rotSpeed = 2.1; // rad/s
           if (heldKeys.has("ArrowLeft") || heldKeys.has("KeyA") || heldKeys.has("KeyQ")) {
             context.polariscopeArray.rotateSelected(-rotSpeed * dt);
+            sound.playFilterRotate(-1);
           }
           if (heldKeys.has("ArrowRight") || heldKeys.has("KeyD") || heldKeys.has("KeyE")) {
             context.polariscopeArray.rotateSelected(rotSpeed * dt);
+            sound.playFilterRotate(1);
           }
 
           const newlyLocked = context.polariscopeArray.update(dt);
@@ -427,7 +438,7 @@
                 context.timeRemaining = Math.max(0, context.timeRemaining - 1.5);
                 updateHUDTimer(context.timeRemaining);
               }
-              sound.playError();
+              sound.playWarningAlert();
             }
             chutesBalanced = context.chuteSystem.isBalanced();
             if (chutesBalanced && !chuteStatus.anyOverflow) {
@@ -566,6 +577,7 @@
     .register(GAME_STATES.LEVEL_COMPLETE, {
       onEnter() {
         hideHUD(hudEl);
+        sound.stopWater();
         renderOverlayScreen(overlayEl, {
           badge: "OUTPUT // TRUE [1]",
           title: `LEVEL ${context.level} COMPLETE`,
@@ -615,6 +627,7 @@
     .register(GAME_STATES.GAME_OVER, {
       onEnter() {
         hideHUD(hudEl);
+        sound.stopWater();
         renderOverlayScreen(overlayEl, {
           badge: "FAULT // OVERFLOW [0]",
           title: "GAME OVER",
@@ -659,6 +672,7 @@
     .register(GAME_STATES.VICTORY, {
       onEnter() {
         hideHUD(hudEl);
+        sound.stopWater();
         renderOverlayScreen(overlayEl, {
           badge: "ALL GATES // STABILIZED",
           title: "VICTORY",
@@ -711,7 +725,7 @@
     if (!stateManager.is(GAME_STATES.PLAYING)) return;
 
     if (world.handlePointerDown(event.clientX, event.clientY, view.width, view.height)) {
-      sound.playSuccess();
+      sound.playFloodgate("flush");
       return;
     }
 
@@ -727,7 +741,9 @@
     context.pointer.y = event.clientY;
     if (stateManager.is(GAME_STATES.PLAYING) && context.polariscopeArray) {
       const bridges = world.getBridges(view.width, view.height, context.pulseTime);
-      context.polariscopeArray.handlePointerMove(event.clientX, event.clientY, bridges, view.width, view.height);
+      if (context.polariscopeArray.handlePointerMove(event.clientX, event.clientY, bridges, view.width, view.height)) {
+        sound.playFilterRotate(1);
+      }
     }
   });
 
@@ -744,6 +760,7 @@
       event.preventDefault();
       const bridges = world.getBridges(view.width, view.height, context.pulseTime);
       context.polariscopeArray.handleWheel(event.clientX, event.clientY, event.deltaY, bridges, view.width, view.height);
+      sound.playFilterRotate(event.deltaY);
     },
     { passive: false }
   );
