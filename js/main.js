@@ -834,13 +834,17 @@
     heldKeys.clear();
   });
 
-  // Main loop
+  // Main loop with error guard so animation never freezes
   function loop(timestamp) {
     const dt = context.lastFrameTime ? (timestamp - context.lastFrameTime) / 1000 : 0;
     context.lastFrameTime = timestamp;
 
-    stateManager.update(Math.min(dt, 0.1));
-    stateManager.render(view.ctx, view.width, view.height);
+    try {
+      stateManager.update(Math.min(dt, 0.1));
+      stateManager.render(view.ctx, view.width, view.height);
+    } catch (err) {
+      console.error("Game loop error:", err);
+    }
 
     requestAnimationFrame(loop);
   }
