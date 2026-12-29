@@ -42,6 +42,7 @@
   };
 
   const stateManager = createStateManager(context);
+  const heldKeys = new Set();
 
   function initLevelArray(level) {
     context.polariscopeArray = createPolariscopeArray(level);
@@ -251,15 +252,30 @@
         context.angle += dt * (0.6 + context.level * 0.25);
         context.pulseTime += dt;
 
-        if (context.polariscopeArray && context.polariscopeArray.isAllAligned()) {
-          context.alignTimer += dt;
-          if (!context.levelClearedTriggered && context.alignTimer >= 0.65) {
-            context.levelClearedTriggered = true;
-            completeCurrentLevel();
+        if (context.polariscopeArray) {
+          const rotSpeed = 2.1; // rad/s
+          if (heldKeys.has("ArrowLeft") || heldKeys.has("KeyA") || heldKeys.has("KeyQ")) {
+            context.polariscopeArray.rotateSelected(-rotSpeed * dt);
           }
-        } else {
-          context.alignTimer = 0;
+          if (heldKeys.has("ArrowRight") || heldKeys.has("KeyD") || heldKeys.has("KeyE")) {
+            context.polariscopeArray.rotateSelected(rotSpeed * dt);
+          }
+
+          context.polariscopeArray.update(dt);
+
+          if (context.polariscopeArray.isAllAligned()) {
+            context.alignTimer += dt;
+            if (!context.levelClearedTriggered && context.alignTimer >= 0.65) {
+              context.levelClearedTriggered = true;
+              completeCurrentLevel();
+            }
+          } else {
+            context.alignTimer = 0;
+          }
         }
+      },
+      onExit() {
+        heldKeys.clear();
       },
       onRender(ctx, width, height) {
         view.clear("#0b0f14");
@@ -279,7 +295,7 @@
         ctx.font = "12px system-ui, -apple-system, sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(
-          "Drag/scroll cross filters to reveal hidden bridge stress lines • A/D or ←/→ rotate • Tab switch • P/Esc pause",
+          "Mouse: Drag/Scroll filter • Keys: A/Q/← (CCW)  D/E/→ (CW) • Tab or 1-4: Select • P/Esc: Pause",
           width / 2,
           height - 22
         );
@@ -513,7 +529,7 @@
     { passive: false }
   );
 
-  // Keyboard shortcuts for Pause/Resume & Polariscope rotation
+  // Keyboard shortcuts for Pause/Resume & continuous CW/CCW Polariscope rotation
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" || event.key === "p" || event.key === "P") {
       if (stateManager.is(GAME_STATES.PLAYING)) {
@@ -528,15 +544,24 @@
 
     if (!stateManager.is(GAME_STATES.PLAYING) || !context.polariscopeArray) return;
 
-    if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
-      context.polariscopeArray.rotateSelected(-0.08);
-    } else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") {
-      context.polariscopeArray.rotateSelected(0.08);
-    } else if (event.key === "Tab") {
+    heldKeys.add(event.code);
+
+    if (event.key === "Tab") {
       event.preventDefault();
       sound.playHover();
       context.polariscopeArray.selectNext();
+    } else if (event.key >= "1" && event.key <= "4") {
+      sound.playHover();
+      context.polariscopeArray.selectByIndex(Number(event.key) - 1);
     }
+  });
+
+  window.addEventListener("keyup", (event) => {
+    heldKeys.delete(event.code);
+  });
+
+  window.addEventListener("blur", () => {
+    heldKeys.clear();
   });
 
   // Main loop
