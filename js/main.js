@@ -8,21 +8,27 @@
   const LEVELS = [
     {
       id: 1,
-      name: "AND-Gate Polarity",
-      difficulty: "Basic",
-      description: "Align dual input beams through a single primary filter.",
+      name: "Calm Tutorial",
+      difficulty: "Tutorial",
+      description: "One polariscope, simple stress pattern, and gentle water flow.",
     },
     {
       id: 2,
-      name: "XOR Phase Shift",
-      difficulty: "Medium",
-      description: "Balance alternating phase inversions at higher frequency.",
+      name: "AND-Gate Polarity",
+      difficulty: "Basic",
+      description: "Align dual input beams through calibrated filters.",
     },
     {
       id: 3,
+      name: "XOR Phase Shift",
+      difficulty: "Medium",
+      description: "Balance alternating phase inversions and chute demands.",
+    },
+    {
+      id: 4,
       name: "Hydra Core Matrix",
       difficulty: "Hard",
-      description: "Stabilize the full multi-axis logic array.",
+      description: "Stabilize all four polariscopes and dual output chutes.",
     },
   ];
 
@@ -50,6 +56,12 @@
     context.chuteSystem = createOutputChuteSystem(level);
     context.alignTimer = 0;
     context.levelClearedTriggered = false;
+
+    if (level === 1) {
+      world.setFlowConfig({ throughput: 0.5, turbulence: 0.45 });
+    } else {
+      world.setFlowConfig({ throughput: 1.0, turbulence: 1.0 });
+    }
   }
 
   function resetRun(startLevel = context.selectedLevel) {
@@ -314,6 +326,32 @@
 
         if (context.chuteSystem) {
           context.chuteSystem.render(ctx, width, height, context.pulseTime);
+        }
+
+        if (context.level === 1 && context.polariscopeArray) {
+          const isLocked = context.polariscopeArray.isAllAligned();
+          const guideText = isLocked
+            ? "TUTORIAL: Stress pattern aligned! Advancing to next stage..."
+            : "TUTORIAL: Drag filter F1 or hold D / → (CW) to align with the green guide and reveal the bridge stress line.";
+
+          ctx.save();
+          ctx.fillStyle = "rgba(13, 20, 34, 0.85)";
+          ctx.strokeStyle = isLocked ? "rgba(52, 211, 153, 0.6)" : "rgba(56, 189, 248, 0.45)";
+          ctx.lineWidth = 1;
+          const boxW = Math.min(width - 40, 620);
+          const boxX = (width - boxW) / 2;
+          const boxY = 66;
+          ctx.beginPath();
+          ctx.roundRect(boxX, boxY, boxW, 34, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isLocked ? "#6ee7b7" : "#e2e8f0";
+          ctx.font = "600 12px system-ui, -apple-system, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(guideText, width / 2, boxY + 17);
+          ctx.restore();
         }
 
         ctx.save();
