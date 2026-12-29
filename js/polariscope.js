@@ -295,6 +295,20 @@ function createPolariscopeArray(level = 1) {
       }
     }
 
+    if (level >= 4) {
+      // Compound multi-harmonic photoelastic interference lines for final challenge
+      ctx.strokeStyle = isHighlighted ? "rgba(253, 224, 71, 0.9)" : "rgba(167, 139, 250, 0.75)";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      for (let x = -halfL; x <= halfL; x += 5) {
+        const t = (x + halfL) / (halfL * 2);
+        const y = Math.sin(t * Math.PI * 5 - time * 3.5) * halfW * 0.45;
+        if (x === -halfL) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
     ctx.restore();
   }
 
@@ -326,6 +340,20 @@ function createPolariscopeArray(level = 1) {
     ctx.lineTo(tipX - Math.cos(tangent + 0.45) * 6, tipY - Math.sin(tangent + 0.45) * 6);
     ctx.closePath();
     ctx.fill();
+    if (level >= 4) {
+      // Compound multi-harmonic photoelastic interference lines for final challenge
+      ctx.strokeStyle = isHighlighted ? "rgba(253, 224, 71, 0.9)" : "rgba(167, 139, 250, 0.75)";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      for (let x = -halfL; x <= halfL; x += 5) {
+        const t = (x + halfL) / (halfL * 2);
+        const y = Math.sin(t * Math.PI * 5 - time * 3.5) * halfW * 0.45;
+        if (x === -halfL) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
     ctx.restore();
   }
 
@@ -415,6 +443,20 @@ function createPolariscopeArray(level = 1) {
     ctx.font = "600 10px ui-monospace, SFMono-Regular, monospace";
     ctx.textAlign = "center";
     ctx.fillText(`F${unit.id} ${pct}%${dirTag}`, 0, UNIT_RADIUS + 15);
+
+    if (level >= 4) {
+      // Compound multi-harmonic photoelastic interference lines for final challenge
+      ctx.strokeStyle = isHighlighted ? "rgba(253, 224, 71, 0.9)" : "rgba(167, 139, 250, 0.75)";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      for (let x = -halfL; x <= halfL; x += 5) {
+        const t = (x + halfL) / (halfL * 2);
+        const y = Math.sin(t * Math.PI * 5 - time * 3.5) * halfW * 0.45;
+        if (x === -halfL) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
 
     ctx.restore();
   }

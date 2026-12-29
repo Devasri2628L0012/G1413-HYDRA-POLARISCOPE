@@ -11,10 +11,16 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     siltEnabled: Boolean(initialFlow.siltEnabled),
     restrictedSection: Boolean(initialFlow.restrictedSection),
     unstableFlow: Boolean(initialFlow.unstableFlow),
+    floodgatesEnabled: Boolean(initialFlow.floodgatesEnabled),
     baseParticleSpeed: 0.14,
   };
 
   let flowPhase = 0;
+
+  const floodgates = [
+    { canalIndex: 0, xFrac: 0.44, freq: 0.55, phase: 0.0 },
+    { canalIndex: 2, xFrac: 0.52, freq: 0.7, phase: 2.1 },
+  ];
 
   const siltBlockages = [
     { canalIndex: 0, phaseOffset: 0.1, speed: 0.09, length: 42 },
@@ -58,15 +64,31 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     if (typeof partial.unstableFlow === "boolean") {
       flowConfig.unstableFlow = partial.unstableFlow;
     }
+    if (typeof partial.floodgatesEnabled === "boolean") {
+      flowConfig.floodgatesEnabled = partial.floodgatesEnabled;
+    }
+  }
+
+  function getFloodgateOpenness(gate, phase) {
+    return 0.5 + 0.45 * Math.sin(phase * gate.freq + gate.phase);
   }
 
   function getEffectiveThroughput() {
-    if (!flowConfig.unstableFlow) return flowConfig.throughput;
-    const surge =
-      1 +
-      0.16 * Math.sin(flowPhase * 1.45) +
-      0.08 * Math.cos(flowPhase * 3.1);
-    return Math.max(0.2, flowConfig.throughput * surge);
+    let effective = flowConfig.throughput;
+    if (flowConfig.unstableFlow) {
+      const surge =
+        1 +
+        0.16 * Math.sin(flowPhase * 1.45) +
+        0.08 * Math.cos(flowPhase * 3.1);
+      effective *= surge;
+    }
+    if (flowConfig.floodgatesEnabled) {
+      const avgOpen =
+        floodgates.reduce((sum, g) => sum + getFloodgateOpenness(g, flowPhase), 0) /
+        floodgates.length;
+      effective *= 0.75 + avgOpen * 0.45;
+    }
+    return Math.max(0.2, effective);
   }
 
   function getFlowConfig() {
@@ -254,6 +276,41 @@ function createDeltaWorldRenderer(initialFlow = {}) {
       }
     }
 
+    // Dynamic floodgates across canals
+    if (flowConfig.floodgatesEnabled) {
+      for (const gate of floodgates) {
+        const canal = canalDefs[gate.canalIndex];
+        const gx = width * gate.xFrac;
+        const gy = getCanalY(canal, gx, width, height, phase);
+        const openness = getFloodgateOpenness(gate, phase);
+        const gap = canal.width * 0.48 * openness;
+
+        ctx.save();
+        ctx.translate(gx, gy);
+
+        // Gate pylons
+        ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+        ctx.strokeStyle = openness < 0.35 ? "#f87171" : "#38bdf8";
+        ctx.lineWidth = 1.5;
+
+        // Upper & lower sliding gate leaves
+        const leafH = Math.max(4, canal.width * 0.55 - gap);
+        ctx.fillRect(-6, -canal.width * 0.65, 12, leafH);
+        ctx.strokeRect(-6, -canal.width * 0.65, 12, leafH);
+
+        ctx.fillRect(-6, gap, 12, leafH);
+        ctx.strokeRect(-6, gap, 12, leafH);
+
+        // Status indicator dot
+        ctx.fillStyle = openness < 0.35 ? "#ef4444" : openness > 0.7 ? "#34d399" : "#fbbf24";
+        ctx.beginPath();
+        ctx.arc(0, -canal.width * 0.85, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
     ctx.restore();
   }
 
@@ -336,6 +393,41 @@ function createDeltaWorldRenderer(initialFlow = {}) {
         ctx.roundRect(-silt.length / 2, -canal.width * 0.34, silt.length, canal.width * 0.68, 7);
         ctx.fill();
         ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Dynamic floodgates across canals
+    if (flowConfig.floodgatesEnabled) {
+      for (const gate of floodgates) {
+        const canal = canalDefs[gate.canalIndex];
+        const gx = width * gate.xFrac;
+        const gy = getCanalY(canal, gx, width, height, phase);
+        const openness = getFloodgateOpenness(gate, phase);
+        const gap = canal.width * 0.48 * openness;
+
+        ctx.save();
+        ctx.translate(gx, gy);
+
+        // Gate pylons
+        ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+        ctx.strokeStyle = openness < 0.35 ? "#f87171" : "#38bdf8";
+        ctx.lineWidth = 1.5;
+
+        // Upper & lower sliding gate leaves
+        const leafH = Math.max(4, canal.width * 0.55 - gap);
+        ctx.fillRect(-6, -canal.width * 0.65, 12, leafH);
+        ctx.strokeRect(-6, -canal.width * 0.65, 12, leafH);
+
+        ctx.fillRect(-6, gap, 12, leafH);
+        ctx.strokeRect(-6, gap, 12, leafH);
+
+        // Status indicator dot
+        ctx.fillStyle = openness < 0.35 ? "#ef4444" : openness > 0.7 ? "#34d399" : "#fbbf24";
+        ctx.beginPath();
+        ctx.arc(0, -canal.width * 0.85, 3, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.restore();
       }
     }
@@ -513,6 +605,41 @@ function createDeltaWorldRenderer(initialFlow = {}) {
         ctx.roundRect(-silt.length / 2, -canal.width * 0.34, silt.length, canal.width * 0.68, 7);
         ctx.fill();
         ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Dynamic floodgates across canals
+    if (flowConfig.floodgatesEnabled) {
+      for (const gate of floodgates) {
+        const canal = canalDefs[gate.canalIndex];
+        const gx = width * gate.xFrac;
+        const gy = getCanalY(canal, gx, width, height, phase);
+        const openness = getFloodgateOpenness(gate, phase);
+        const gap = canal.width * 0.48 * openness;
+
+        ctx.save();
+        ctx.translate(gx, gy);
+
+        // Gate pylons
+        ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+        ctx.strokeStyle = openness < 0.35 ? "#f87171" : "#38bdf8";
+        ctx.lineWidth = 1.5;
+
+        // Upper & lower sliding gate leaves
+        const leafH = Math.max(4, canal.width * 0.55 - gap);
+        ctx.fillRect(-6, -canal.width * 0.65, 12, leafH);
+        ctx.strokeRect(-6, -canal.width * 0.65, 12, leafH);
+
+        ctx.fillRect(-6, gap, 12, leafH);
+        ctx.strokeRect(-6, gap, 12, leafH);
+
+        // Status indicator dot
+        ctx.fillStyle = openness < 0.35 ? "#ef4444" : openness > 0.7 ? "#34d399" : "#fbbf24";
+        ctx.beginPath();
+        ctx.arc(0, -canal.width * 0.85, 3, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.restore();
       }
     }
