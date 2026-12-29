@@ -27,6 +27,8 @@ function createOutputChuteSystem(level = 1) {
   // Split ratio: fraction of total throughput routed to Chute A (remainder goes to Chute B)
   let splitRatio = 0.5;
   let overflowTimer = 0;
+  let demandPhase = 0;
+  const dynamicShift = level >= 3;
   const OVERFLOW_GRACE_SECONDS = 3.2;
 
   const chutes = [
@@ -34,6 +36,8 @@ function createOutputChuteSystem(level = 1) {
       id: "A",
       yFrac: 0.34,
       ...preset.a,
+      baseMin: preset.a.targetMin,
+      baseMax: preset.a.targetMax,
       currentFlow: 0.5,
       status: "BALANCED",
     },
@@ -41,6 +45,8 @@ function createOutputChuteSystem(level = 1) {
       id: "B",
       yFrac: 0.66,
       ...preset.b,
+      baseMin: preset.b.targetMin,
+      baseMax: preset.b.targetMax,
       currentFlow: 0.5,
       status: "BALANCED",
     },
@@ -74,6 +80,15 @@ function createOutputChuteSystem(level = 1) {
   }
 
   function update(dt, throughput) {
+    if (dynamicShift) {
+      demandPhase += dt;
+      const shift = Math.sin(demandPhase * 0.35) * 0.14;
+      chutes[0].targetMin = Math.max(0.2, chutes[0].baseMin + shift);
+      chutes[0].targetMax = Math.min(chutes[0].safeLimit - 0.08, chutes[0].baseMax + shift);
+      chutes[1].targetMin = Math.max(0.2, chutes[1].baseMin - shift);
+      chutes[1].targetMax = Math.min(chutes[1].safeLimit - 0.08, chutes[1].baseMax - shift);
+    }
+
     const flowA = throughput * splitRatio;
     const flowB = throughput * (1 - splitRatio);
 
@@ -149,7 +164,7 @@ function createOutputChuteSystem(level = 1) {
     ctx.fillStyle = "#e2e8f0";
     ctx.font = "700 10px ui-monospace, SFMono-Regular, monospace";
     ctx.textAlign = "left";
-    ctx.fillText(chute.label, left + 10, top + 17);
+    ctx.fillText(dynamicShift ? `${chute.label} ~` : chute.label, left + 10, top + 17);
 
     ctx.fillStyle = borderColors[chute.status];
     ctx.textAlign = "right";

@@ -29,6 +29,7 @@ function createPolariscopeArray(level = 1) {
       justLocked: false,
       rotationDir: 0, // -1 = CCW, +1 = CW
       feedbackGlow: 0,
+      driftSpeed: level >= 3 ? (idx % 2 === 0 ? 0.055 : -0.055) : 0,
     };
   });
 
@@ -155,11 +156,22 @@ function createPolariscopeArray(level = 1) {
     const fadeFactor = Math.max(0, dt * 2.8);
     let newlyLockedCount = 0;
 
-    for (const unit of units) {
+    for (let i = 0; i < units.length; i += 1) {
+      const unit = units[i];
+      if (unit.driftSpeed !== 0 && i !== draggingIndex) {
+        unit.targetFilterAngle += unit.driftSpeed * dt;
+      }
       unit.filterAngle += (unit.targetFilterAngle - unit.filterAngle) * smoothFactor;
       const liveVis = computeVisibility(unit.filterAngle, unit.targetAngle);
       unit.displayVisibility += (liveVis - unit.displayVisibility) * smoothFactor;
       unit.feedbackGlow = Math.max(0, unit.feedbackGlow - fadeFactor);
+
+      unit.visibility = computeVisibility(unit.targetFilterAngle, unit.targetAngle);
+      const wasLocked = unit.locked;
+      unit.locked = unit.visibility >= 0.92;
+      if (!wasLocked && unit.locked) {
+        unit.justLocked = true;
+      }
 
       if (unit.justLocked && unit.displayVisibility >= 0.88) {
         unit.justLocked = false;

@@ -7,6 +7,7 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     throughput: typeof initialFlow.throughput === "number" ? initialFlow.throughput : 1.0,
     turbulence: typeof initialFlow.turbulence === "number" ? initialFlow.turbulence : 1.0,
     splitLanes: Boolean(initialFlow.splitLanes),
+    interconnectedBoost: Boolean(initialFlow.interconnectedBoost),
     baseParticleSpeed: 0.14,
   };
 
@@ -34,6 +35,9 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     }
     if (typeof partial.splitLanes === "boolean") {
       flowConfig.splitLanes = partial.splitLanes;
+    }
+    if (typeof partial.interconnectedBoost === "boolean") {
+      flowConfig.interconnectedBoost = partial.interconnectedBoost;
     }
   }
 
@@ -76,12 +80,14 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     ctx.lineJoin = "round";
 
     // Interconnected cross-link waterways between adjacent braided canals
-    const linkXFractions = [0.22, 0.38, 0.62, 0.78];
+    const linkXFractions = flowConfig.interconnectedBoost
+      ? [0.16, 0.28, 0.4, 0.54, 0.68, 0.82]
+      : [0.22, 0.38, 0.62, 0.78];
     for (let i = 0; i < canalDefs.length - 1; i += 1) {
       const cA = canalDefs[i];
       const cB = canalDefs[i + 1];
       for (let j = 0; j < linkXFractions.length; j += 1) {
-        if ((i + j) % 2 !== 0) continue;
+        if (!flowConfig.interconnectedBoost && (i + j) % 2 !== 0) continue;
         const x1 = width * linkXFractions[j];
         const x2 = x1 + width * 0.06 * (i % 2 === 0 ? 1 : -1);
         const y1 = getCanalY(cA, x1, width, height, phase);

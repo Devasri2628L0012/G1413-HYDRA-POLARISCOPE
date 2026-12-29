@@ -22,10 +22,10 @@
     },
     {
       id: 3,
-      name: "XOR Phase Shift",
-      difficulty: "Medium",
+      name: "Interconnected Surge",
+      difficulty: "Coordinated",
       timeLimit: 90,
-      description: "Balance alternating phase inversions and chute demands.",
+      description: "Interconnected waterways, three rotating filters, and shifting chute demands.",
     },
     {
       id: 4,
@@ -65,9 +65,19 @@
     context.levelClearedTriggered = false;
 
     if (level === 1) {
-      world.setFlowConfig({ throughput: 0.5, turbulence: 0.45, splitLanes: false });
+      world.setFlowConfig({
+        throughput: 0.5,
+        turbulence: 0.45,
+        splitLanes: false,
+        interconnectedBoost: false,
+      });
     } else {
-      world.setFlowConfig({ throughput: 1.0, turbulence: 1.0, splitLanes: true });
+      world.setFlowConfig({
+        throughput: 1.0,
+        turbulence: 1.0,
+        splitLanes: true,
+        interconnectedBoost: level >= 3,
+      });
     }
   }
 
