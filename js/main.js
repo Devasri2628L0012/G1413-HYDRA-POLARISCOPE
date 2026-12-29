@@ -37,6 +37,7 @@
     menuView: "MAIN",
     pointer: { x: -9999, y: -9999 },
     polariscopeArray: null,
+    chuteSystem: null,
     alignTimer: 0,
     levelClearedTriggered: false,
   };
@@ -46,6 +47,7 @@
 
   function initLevelArray(level) {
     context.polariscopeArray = createPolariscopeArray(level);
+    context.chuteSystem = createOutputChuteSystem(level);
     context.alignTimer = 0;
     context.levelClearedTriggered = false;
   }
@@ -239,7 +241,9 @@
           totalLevels: context.totalLevels,
           score: context.score,
           throughput: world.getThroughput(),
+          splitRatio: context.chuteSystem.getSplitRatio(),
           onThroughputChange: (val) => world.setThroughput(val),
+          onSplitChange: (val) => context.chuteSystem.setSplitRatio(val),
           onPause: () => {
             sound.playClick();
             stateManager.transition(GAME_STATES.PAUSED);
@@ -270,7 +274,18 @@
             sound.playSuccess();
           }
 
-          if (context.polariscopeArray.isAllAligned()) {
+          let chutesBalanced = true;
+          if (context.chuteSystem) {
+            const chuteStatus = context.chuteSystem.update(dt, world.getThroughput());
+            if (chuteStatus.overflowed) {
+              sound.playError();
+              stateManager.transition(GAME_STATES.GAME_OVER);
+              return;
+            }
+            chutesBalanced = context.chuteSystem.isBalanced();
+          }
+
+          if (context.polariscopeArray.isAllAligned() && chutesBalanced) {
             context.alignTimer += dt;
             if (!context.levelClearedTriggered && context.alignTimer >= 0.65) {
               context.levelClearedTriggered = true;
@@ -295,6 +310,10 @@
         if (context.polariscopeArray) {
           const bridges = world.getBridges(width, height, context.pulseTime);
           context.polariscopeArray.render(ctx, bridges, width, height, context.pulseTime);
+        }
+
+        if (context.chuteSystem) {
+          context.chuteSystem.render(ctx, width, height, context.pulseTime);
         }
 
         ctx.save();

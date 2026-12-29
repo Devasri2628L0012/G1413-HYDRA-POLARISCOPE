@@ -1,0 +1,234 @@
+/**
+ * Two-chute water distribution system with independent supply requirements
+ * and safe limit monitoring.
+ */
+function createOutputChuteSystem(level = 1) {
+  const levelPresets = [
+    {
+      a: { label: "CHUTE A", targetMin: 0.4, targetMax: 0.7, safeLimit: 1.05 },
+      b: { label: "CHUTE B", targetMin: 0.4, targetMax: 0.7, safeLimit: 1.05 },
+    },
+    {
+      a: { label: "CHUTE A", targetMin: 0.45, targetMax: 0.72, safeLimit: 1.0 },
+      b: { label: "CHUTE B", targetMin: 0.65, targetMax: 0.92, safeLimit: 1.1 },
+    },
+    {
+      a: { label: "CHUTE A", targetMin: 0.7, targetMax: 0.95, safeLimit: 1.12 },
+      b: { label: "CHUTE B", targetMin: 0.45, targetMax: 0.68, safeLimit: 0.98 },
+    },
+  ];
+
+  const preset = levelPresets[Math.min(levelPresets.length - 1, Math.max(0, level - 1))];
+
+  // Split ratio: fraction of total throughput routed to Chute A (remainder goes to Chute B)
+  let splitRatio = 0.5;
+  let overflowTimer = 0;
+  const OVERFLOW_GRACE_SECONDS = 3.2;
+
+  const chutes = [
+    {
+      id: "A",
+      yFrac: 0.34,
+      ...preset.a,
+      currentFlow: 0.5,
+      status: "BALANCED",
+    },
+    {
+      id: "B",
+      yFrac: 0.66,
+      ...preset.b,
+      currentFlow: 0.5,
+      status: "BALANCED",
+    },
+  ];
+
+  function setSplitRatio(value) {
+    splitRatio = Math.max(0.1, Math.min(0.9, Number(value)));
+  }
+
+  function getSplitRatio() {
+    return splitRatio;
+  }
+
+  function adjustSplit(delta) {
+    setSplitRatio(splitRatio + delta);
+  }
+
+  function evaluateChute(chute, targetFlow, dt) {
+    const smooth = 1 - Math.exp(-8 * dt);
+    chute.currentFlow += (targetFlow - chute.currentFlow) * smooth;
+
+    if (chute.currentFlow > chute.safeLimit) {
+      chute.status = "OVERFLOW";
+    } else if (chute.currentFlow < chute.targetMin) {
+      chute.status = "LOW";
+    } else if (chute.currentFlow > chute.targetMax) {
+      chute.status = "HIGH";
+    } else {
+      chute.status = "BALANCED";
+    }
+  }
+
+  function update(dt, throughput) {
+    const flowA = throughput * splitRatio;
+    const flowB = throughput * (1 - splitRatio);
+
+    evaluateChute(chutes[0], flowA, dt);
+    evaluateChute(chutes[1], flowB, dt);
+
+    const anyOverflow = chutes.some((c) => c.status === "OVERFLOW");
+    if (anyOverflow) {
+      overflowTimer += dt;
+    } else {
+      overflowTimer = Math.max(0, overflowTimer - dt * 1.5);
+    }
+
+    return {
+      overflowed: overflowTimer >= OVERFLOW_GRACE_SECONDS,
+      anyOverflow,
+      overflowProgress: Math.min(1, overflowTimer / OVERFLOW_GRACE_SECONDS),
+    };
+  }
+
+  function isBalanced() {
+    return chutes.every((c) => c.status === "BALANCED");
+  }
+
+  function drawChute(ctx, chute, width, height, time) {
+    const cx = width - 86;
+    const cy = height * chute.yFrac;
+    const boxW = 132;
+    const boxH = 74;
+    const left = cx - boxW / 2;
+    const top = cy - boxH / 2;
+
+    ctx.save();
+
+    // Incoming spillway stream from delta
+    const streamAlpha = Math.min(0.85, 0.25 + chute.currentFlow * 0.45);
+    ctx.strokeStyle =
+      chute.status === "OVERFLOW"
+        ? `rgba(248, 113, 113, ${streamAlpha})`
+        : `rgba(56, 189, 248, ${streamAlpha})`;
+    ctx.lineWidth = Math.max(4, Math.min(18, chute.currentFlow * 12));
+    ctx.beginPath();
+    ctx.moveTo(left - 56, cy);
+    ctx.lineTo(left, cy);
+    ctx.stroke();
+
+    // Animated flow pulse in spillway
+    ctx.save();
+    ctx.setLineDash([8, 12]);
+    ctx.lineDashOffset = -time * (40 + chute.currentFlow * 55);
+    ctx.strokeStyle = "rgba(224, 242, 254, 0.65)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    // Chute housing
+    ctx.fillStyle = "rgba(13, 20, 34, 0.9)";
+    ctx.beginPath();
+    ctx.roundRect(left, top, boxW, boxH, 10);
+    ctx.fill();
+
+    const borderColors = {
+      BALANCED: "#34d399",
+      LOW: "#38bdf8",
+      HIGH: "#fbbf24",
+      OVERFLOW: "#ef4444",
+    };
+    ctx.strokeStyle = borderColors[chute.status] || "#38bdf8";
+    ctx.lineWidth = chute.status === "OVERFLOW" ? 2.2 : 1.5;
+    ctx.stroke();
+
+    // Header label & live flow value
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "700 10px ui-monospace, SFMono-Regular, monospace";
+    ctx.textAlign = "left";
+    ctx.fillText(chute.label, left + 10, top + 17);
+
+    ctx.fillStyle = borderColors[chute.status];
+    ctx.textAlign = "right";
+    ctx.fillText(`${chute.currentFlow.toFixed(2)}x`, left + boxW - 10, top + 17);
+
+    // Gauge track
+    const gaugeX = left + 10;
+    const gaugeY = top + 28;
+    const gaugeW = boxW - 20;
+    const gaugeH = 12;
+    const maxScale = 1.4;
+
+    ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
+    ctx.beginPath();
+    ctx.roundRect(gaugeX, gaugeY, gaugeW, gaugeH, 4);
+    ctx.fill();
+
+    // Target requirement band (green zone)
+    const reqStart = (chute.targetMin / maxScale) * gaugeW;
+    const reqEnd = (chute.targetMax / maxScale) * gaugeW;
+    ctx.fillStyle = "rgba(52, 211, 153, 0.28)";
+    ctx.fillRect(gaugeX + reqStart, gaugeY, Math.max(4, reqEnd - reqStart), gaugeH);
+
+    // Current flow fill
+    const fillW = Math.min(gaugeW, (chute.currentFlow / maxScale) * gaugeW);
+    ctx.fillStyle = borderColors[chute.status];
+    ctx.beginPath();
+    ctx.roundRect(gaugeX, gaugeY, fillW, gaugeH, 4);
+    ctx.fill();
+
+    // Safe limit marker line
+    const safeX = gaugeX + Math.min(gaugeW - 2, (chute.safeLimit / maxScale) * gaugeW);
+    ctx.strokeStyle = "#f87171";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(safeX, gaugeY - 3);
+    ctx.lineTo(safeX, gaugeY + gaugeH + 3);
+    ctx.stroke();
+
+    // Footer status & requirement range
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "600 9px ui-monospace, SFMono-Regular, monospace";
+    ctx.textAlign = "left";
+    ctx.fillText(
+      `REQ ${chute.targetMin.toFixed(2)}-${chute.targetMax.toFixed(2)}`,
+      left + 10,
+      top + 58
+    );
+
+    ctx.fillStyle = borderColors[chute.status];
+    ctx.textAlign = "right";
+    ctx.fillText(chute.status, left + boxW - 10, top + 58);
+
+    ctx.restore();
+  }
+
+  function render(ctx, width, height, time) {
+    for (const chute of chutes) {
+      drawChute(ctx, chute, width, height, time);
+    }
+
+    if (overflowTimer > 0.05) {
+      const pct = Math.min(1, overflowTimer / OVERFLOW_GRACE_SECONDS);
+      ctx.save();
+      ctx.fillStyle = "rgba(239, 68, 68, 0.9)";
+      ctx.font = "700 12px ui-monospace, SFMono-Regular, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        `! SAFE LIMIT EXCEEDED — REDUCE FLOW OR REBALANCE (${Math.round(pct * 100)}%) !`,
+        width / 2,
+        74
+      );
+      ctx.restore();
+    }
+  }
+
+  return {
+    chutes,
+    update,
+    render,
+    setSplitRatio,
+    getSplitRatio,
+    adjustSplit,
+    isBalanced,
+  };
+}

@@ -298,7 +298,18 @@ function renderSoundSettingsPanel(
  */
 function renderHUD(
   container,
-  { level, totalLevels, score, throughput = 1.0, onThroughputChange, onPause, onCompleteLevel, onGameOver }
+  {
+    level,
+    totalLevels,
+    score,
+    throughput = 1.0,
+    splitRatio = 0.5,
+    onThroughputChange,
+    onSplitChange,
+    onPause,
+    onCompleteLevel,
+    onGameOver,
+  }
 ) {
   clearContainer(container);
   container.classList.add("is-visible");
@@ -326,6 +337,29 @@ function renderHUD(
     flowControl.appendChild(flowLabel);
     flowControl.appendChild(slider);
     left.appendChild(flowControl);
+  }
+
+  if (onSplitChange) {
+    const splitControl = createElement("div", "hud-flow");
+    const pctA = Math.round(splitRatio * 100);
+    const splitLabel = createElement("span", "hud-flow-label", `A/B ${pctA}/${100 - pctA}`);
+    const splitSlider = document.createElement("input");
+    splitSlider.type = "range";
+    splitSlider.min = "0.1";
+    splitSlider.max = "0.9";
+    splitSlider.step = "0.02";
+    splitSlider.value = String(splitRatio);
+    splitSlider.className = "hud-flow-slider";
+    splitSlider.setAttribute("aria-label", "Chute A and B distribution split");
+    splitSlider.addEventListener("input", (e) => {
+      const nextSplit = Number(e.target.value);
+      const a = Math.round(nextSplit * 100);
+      splitLabel.textContent = `A/B ${a}/${100 - a}`;
+      onSplitChange(nextSplit);
+    });
+    splitControl.appendChild(splitLabel);
+    splitControl.appendChild(splitSlider);
+    left.appendChild(splitControl);
   }
 
   const right = createElement("div", "hud-group");
