@@ -29,8 +29,15 @@
     },
     {
       id: 4,
-      name: "Hydra Core Matrix",
-      difficulty: "Final",
+      name: "Silt & Floodgate Matrix",
+      difficulty: "Hard",
+      timeLimit: 75,
+      description: "Moving silt blockages, unstable flow, restricted canal section, and silted locks.",
+    },
+    {
+      id: 5,
+      name: "Hydra Core Finale",
+      difficulty: "Master",
       timeLimit: 60,
       description: "4 rotating filters, complex stress patterns, dynamic floodgates, and simultaneous chute balancing.",
     },
@@ -70,6 +77,7 @@
     selectedLevel: progress.unlockedLevel,
     totalLevels: LEVELS.length,
     score: 0,
+    levelStartScore: 0,
     timeRemaining: null,
     elapsedInLevel: 0,
     balanceTick: 0,
@@ -92,6 +100,7 @@
 
   function initLevelArray(level) {
     const levelDef = LEVELS[level - 1] || LEVELS[0];
+    world.reset();
     context.polariscopeArray = createPolariscopeArray(level);
     context.chuteSystem = createOutputChuteSystem(level);
     context.timeRemaining = levelDef.timeLimit;
@@ -100,6 +109,8 @@
     context.levelBreakdown = { discovery: 0, alignment: 0, throughput: 0, speedBonus: 0 };
     context.alignTimer = 0;
     context.levelClearedTriggered = false;
+    context.angle = 0;
+    context.levelStartScore = context.score;
 
     if (level === 1) {
       world.setFlowConfig({
@@ -570,7 +581,7 @@
               variant: "secondary",
               onClick: () => {
                 sound.playClick();
-                context.angle = 0;
+                context.score = context.levelStartScore;
                 initLevelArray(context.level);
                 stateManager.transition(GAME_STATES.PLAYING);
               },
@@ -666,7 +677,8 @@
               variant: "primary",
               onClick: () => {
                 sound.playStart();
-                resetRun(context.level);
+                context.score = context.levelStartScore;
+                initLevelArray(context.level);
                 stateManager.transition(GAME_STATES.PLAYING);
               },
             },

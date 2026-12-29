@@ -22,6 +22,13 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     { id: 2, canalIndex: 2, xFrac: 0.52, freq: 0.7, phase: 2.1, silted: false, siltTimer: 0, cooldown: 9.0, flushFlash: 0 },
   ];
 
+  const canalDefs = [
+    { offsetY: -0.26, amp: 0.065, freq: 2.1, phase: 0.0, width: 28, speed: 46, flowRate: 0.9, particles: 9 },
+    { offsetY: -0.09, amp: 0.08, freq: 1.7, phase: 1.4, width: 34, speed: 58, flowRate: 1.2, particles: 12 },
+    { offsetY: 0.09, amp: 0.08, freq: 1.9, phase: 2.8, width: 34, speed: 52, flowRate: 1.1, particles: 12 },
+    { offsetY: 0.26, amp: 0.065, freq: 2.2, phase: 4.1, width: 26, speed: 44, flowRate: 0.85, particles: 9 },
+  ];
+
   // Physics-driven water particles for collision detection
   const waterParticles = [];
   const PARTICLES_PER_CANAL = 14;
@@ -46,13 +53,6 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     { canalIndex: 1, phaseOffset: 0.55, speed: 0.12, length: 48 },
     { canalIndex: 2, phaseOffset: 0.3, speed: 0.1, length: 44 },
     { canalIndex: 3, phaseOffset: 0.78, speed: 0.08, length: 40 },
-  ];
-
-  const canalDefs = [
-    { offsetY: -0.26, amp: 0.065, freq: 2.1, phase: 0.0, width: 28, speed: 46, flowRate: 0.9, particles: 9 },
-    { offsetY: -0.09, amp: 0.08, freq: 1.7, phase: 1.4, width: 34, speed: 58, flowRate: 1.2, particles: 12 },
-    { offsetY: 0.09, amp: 0.08, freq: 1.9, phase: 2.8, width: 34, speed: 52, flowRate: 1.1, particles: 12 },
-    { offsetY: 0.26, amp: 0.065, freq: 2.2, phase: 4.1, width: 26, speed: 44, flowRate: 0.85, particles: 9 },
   ];
 
   function setThroughput(value) {
@@ -241,6 +241,21 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     }
   }
 
+  function reset() {
+    flowPhase = 0;
+    for (const gate of floodgates) {
+      gate.silted = false;
+      gate.siltTimer = 0;
+      gate.flushFlash = 0;
+      gate.cooldown = gate.id === 1 ? 5.5 : 9.0;
+    }
+    for (const p of waterParticles) {
+      p.initialized = false;
+      p.ripple = 0;
+      p.vy = (Math.random() - 0.5) * 18;
+    }
+  }
+
   function update(dt, width = 0, height = 0) {
     flowPhase += dt * flowConfig.throughput;
     let newlySiltedCount = 0;
@@ -342,7 +357,8 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     }
 
     // Main braided delta canals
-    for (const canal of canalDefs) {
+    for (let c = 0; c < canalDefs.length; c += 1) {
+      const canal = canalDefs[c];
       ctx.beginPath();
       for (let x = -20; x <= width + 20; x += step) {
         const y = getCanalY(canal, x, width, height, phase);
@@ -390,7 +406,7 @@ function createDeltaWorldRenderer(initialFlow = {}) {
 
       // Render physics-driven water particles & collision ripples
       for (const p of waterParticles) {
-        if (p.canalIndex !== canalDefs.indexOf(canal) || !p.initialized) continue;
+        if (p.canalIndex !== c || !p.initialized) continue;
         ctx.fillStyle =
           p.ripple > 0.2
             ? `rgba(253, 224, 71, ${0.45 + p.ripple * 0.5})`
@@ -926,6 +942,7 @@ function createDeltaWorldRenderer(initialFlow = {}) {
 
   return {
     update,
+    reset,
     render,
     getBridges,
     handlePointerDown,
