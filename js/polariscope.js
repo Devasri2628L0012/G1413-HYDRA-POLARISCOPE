@@ -6,19 +6,20 @@
  */
 function createPolariscopeArray(level = 1) {
   const presets = [
-    { bridgeIndex: 0, targetDeg: 35, startDeg: 0, pattern: "SHEAR_LATTICE" },
+    { bridgeIndex: 0, targetDeg: 35, startDeg: 0, pattern: "SIMPLE_BEAM" },
     { bridgeIndex: 1, targetDeg: 70, startDeg: 25, pattern: "TORSION_HELIX" },
     { bridgeIndex: 2, targetDeg: 20, startDeg: 65, pattern: "ARCH_COMPRESSION" },
     { bridgeIndex: 3, targetDeg: 55, startDeg: 10, pattern: "NODAL_FRACTURE" },
   ];
 
-  const activeCount = Math.min(presets.length, level + 1);
+  const isTutorial = level === 1;
+  const activeCount = isTutorial ? 1 : Math.min(presets.length, level);
   const units = presets.slice(0, activeCount).map((preset, idx) => {
     const startRad = (preset.startDeg * Math.PI) / 180;
     return {
       id: idx + 1,
       bridgeIndex: preset.bridgeIndex,
-      pattern: preset.pattern,
+      pattern: isTutorial ? "SIMPLE_BEAM" : idx === 0 ? "SHEAR_LATTICE" : preset.pattern,
       filterAngle: startRad,
       targetFilterAngle: startRad,
       targetAngle: (preset.targetDeg * Math.PI) / 180,
@@ -200,7 +201,22 @@ function createPolariscopeArray(level = 1) {
       ctx.shadowBlur = 0;
     }
 
-    if (unit.pattern === "SHEAR_LATTICE") {
+    if (unit.pattern === "SIMPLE_BEAM") {
+      // Calm, simple single-axis stress line + 2 clean endpoint nodes
+      ctx.strokeStyle = isHighlighted ? "#6ee7b7" : "rgba(56, 189, 248, 0.92)";
+      ctx.lineWidth = isHighlighted ? 2.4 : 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-halfL, 0);
+      ctx.lineTo(halfL, 0);
+      ctx.stroke();
+
+      for (const nx of [-halfL * 0.55, halfL * 0.55]) {
+        ctx.fillStyle = isHighlighted ? "#6ee7b7" : "#7dd3fc";
+        ctx.beginPath();
+        ctx.arc(nx, 0, isHighlighted ? 4 : 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (unit.pattern === "SHEAR_LATTICE") {
       // Crisscrossing photoelastic shear bands
       const cols = 4;
       const stepX = (halfL * 2) / cols;
@@ -301,7 +317,7 @@ function createPolariscopeArray(level = 1) {
     ctx.restore();
   }
 
-  function drawPolariscopeUnit(ctx, unit, pos, bridge, isSelected) {
+  function drawPolariscopeUnit(ctx, unit, pos, bridge, isSelected, time) {
     ctx.save();
 
     // Optical link beam from polariscope to bridge
@@ -329,6 +345,21 @@ function createPolariscopeArray(level = 1) {
 
     // Smooth CW/CCW rotation arc feedback
     drawRotationFeedbackArc(ctx, unit);
+
+    // Tutorial target-angle guide arc on the single polariscope
+    if (isTutorial && !unit.locked) {
+      const pulseGuide = 0.35 + Math.sin(time * 3.5) * 0.2;
+      ctx.save();
+      ctx.rotate(unit.targetAngle);
+      ctx.strokeStyle = `rgba(52, 211, 153, ${pulseGuide})`;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(-UNIT_RADIUS + 4, 0);
+      ctx.lineTo(UNIT_RADIUS - 4, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Outer housing bezel
     ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
@@ -384,7 +415,7 @@ function createPolariscopeArray(level = 1) {
 
       drawHiddenStressPattern(ctx, bridge, unit, time);
       const pos = getUnitPosition(bridge, width, height);
-      drawPolariscopeUnit(ctx, unit, pos, bridge, i === selectedIndex);
+      drawPolariscopeUnit(ctx, unit, pos, bridge, i === selectedIndex, time);
     }
   }
 
