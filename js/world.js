@@ -8,10 +8,20 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     turbulence: typeof initialFlow.turbulence === "number" ? initialFlow.turbulence : 1.0,
     splitLanes: Boolean(initialFlow.splitLanes),
     interconnectedBoost: Boolean(initialFlow.interconnectedBoost),
+    siltEnabled: Boolean(initialFlow.siltEnabled),
+    restrictedSection: Boolean(initialFlow.restrictedSection),
+    unstableFlow: Boolean(initialFlow.unstableFlow),
     baseParticleSpeed: 0.14,
   };
 
   let flowPhase = 0;
+
+  const siltBlockages = [
+    { canalIndex: 0, phaseOffset: 0.1, speed: 0.09, length: 42 },
+    { canalIndex: 1, phaseOffset: 0.55, speed: 0.12, length: 48 },
+    { canalIndex: 2, phaseOffset: 0.3, speed: 0.1, length: 44 },
+    { canalIndex: 3, phaseOffset: 0.78, speed: 0.08, length: 40 },
+  ];
 
   const canalDefs = [
     { offsetY: -0.26, amp: 0.065, freq: 2.1, phase: 0.0, width: 28, speed: 46, flowRate: 0.9, particles: 9 },
@@ -39,6 +49,24 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     if (typeof partial.interconnectedBoost === "boolean") {
       flowConfig.interconnectedBoost = partial.interconnectedBoost;
     }
+    if (typeof partial.siltEnabled === "boolean") {
+      flowConfig.siltEnabled = partial.siltEnabled;
+    }
+    if (typeof partial.restrictedSection === "boolean") {
+      flowConfig.restrictedSection = partial.restrictedSection;
+    }
+    if (typeof partial.unstableFlow === "boolean") {
+      flowConfig.unstableFlow = partial.unstableFlow;
+    }
+  }
+
+  function getEffectiveThroughput() {
+    if (!flowConfig.unstableFlow) return flowConfig.throughput;
+    const surge =
+      1 +
+      0.16 * Math.sin(flowPhase * 1.45) +
+      0.08 * Math.cos(flowPhase * 3.1);
+    return Math.max(0.2, flowConfig.throughput * surge);
   }
 
   function getFlowConfig() {
@@ -183,6 +211,49 @@ function createDeltaWorldRenderer(initialFlow = {}) {
       }
     }
 
+    // Restricted canal bottleneck section
+    if (flowConfig.restrictedSection) {
+      const rx = width * 0.58;
+      const rw = Math.max(76, width * 0.09);
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(rx - rw / 2, height * 0.16, rw, height * 0.68);
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "rgba(251, 191, 36, 0.85)";
+      ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("RESTRICTED CANAL SECTION", rx, height * 0.16 - 6);
+      ctx.restore();
+    }
+
+    // Moving silt blockages drifting along canals
+    if (flowConfig.siltEnabled) {
+      for (const silt of siltBlockages) {
+        const canal = canalDefs[silt.canalIndex];
+        const u = (phase * silt.speed + silt.phaseOffset) % 1;
+        const sx = -30 + u * (width + 60);
+        const sy = getCanalY(canal, sx, width, height, phase);
+        const syNext = getCanalY(canal, sx + 12, width, height, phase);
+        const slopeAngle = Math.atan2(syNext - sy, 12);
+
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(slopeAngle);
+        ctx.fillStyle = "rgba(146, 64, 14, 0.88)";
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.7)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-silt.length / 2, -canal.width * 0.34, silt.length, canal.width * 0.68, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     ctx.restore();
   }
 
@@ -224,6 +295,49 @@ function createDeltaWorldRenderer(initialFlow = {}) {
       ctx.moveTo(rx, -halfW + 2);
       ctx.lineTo(rx, halfW - 2);
       ctx.stroke();
+    }
+
+    // Restricted canal bottleneck section
+    if (flowConfig.restrictedSection) {
+      const rx = width * 0.58;
+      const rw = Math.max(76, width * 0.09);
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(rx - rw / 2, height * 0.16, rw, height * 0.68);
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "rgba(251, 191, 36, 0.85)";
+      ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("RESTRICTED CANAL SECTION", rx, height * 0.16 - 6);
+      ctx.restore();
+    }
+
+    // Moving silt blockages drifting along canals
+    if (flowConfig.siltEnabled) {
+      for (const silt of siltBlockages) {
+        const canal = canalDefs[silt.canalIndex];
+        const u = (phase * silt.speed + silt.phaseOffset) % 1;
+        const sx = -30 + u * (width + 60);
+        const sy = getCanalY(canal, sx, width, height, phase);
+        const syNext = getCanalY(canal, sx + 12, width, height, phase);
+        const slopeAngle = Math.atan2(syNext - sy, 12);
+
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(slopeAngle);
+        ctx.fillStyle = "rgba(146, 64, 14, 0.88)";
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.7)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-silt.length / 2, -canal.width * 0.34, silt.length, canal.width * 0.68, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     ctx.restore();
@@ -360,6 +474,49 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     ctx.arc(0, 0, baseRadius * 0.42, 0, Math.PI * 2);
     ctx.stroke();
 
+    // Restricted canal bottleneck section
+    if (flowConfig.restrictedSection) {
+      const rx = width * 0.58;
+      const rw = Math.max(76, width * 0.09);
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(rx - rw / 2, height * 0.16, rw, height * 0.68);
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "rgba(251, 191, 36, 0.85)";
+      ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("RESTRICTED CANAL SECTION", rx, height * 0.16 - 6);
+      ctx.restore();
+    }
+
+    // Moving silt blockages drifting along canals
+    if (flowConfig.siltEnabled) {
+      for (const silt of siltBlockages) {
+        const canal = canalDefs[silt.canalIndex];
+        const u = (phase * silt.speed + silt.phaseOffset) % 1;
+        const sx = -30 + u * (width + 60);
+        const sy = getCanalY(canal, sx, width, height, phase);
+        const syNext = getCanalY(canal, sx + 12, width, height, phase);
+        const slopeAngle = Math.atan2(syNext - sy, 12);
+
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(slopeAngle);
+        ctx.fillStyle = "rgba(146, 64, 14, 0.88)";
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.7)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-silt.length / 2, -canal.width * 0.34, silt.length, canal.width * 0.68, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     ctx.restore();
   }
 
@@ -375,6 +532,7 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     getBridges,
     setThroughput,
     getThroughput,
+    getEffectiveThroughput,
     setFlowConfig,
     getFlowConfig,
   };

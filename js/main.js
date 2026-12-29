@@ -31,8 +31,8 @@
       id: 4,
       name: "Hydra Core Matrix",
       difficulty: "Hard",
-      timeLimit: 105,
-      description: "Stabilize all four polariscopes and dual output chutes.",
+      timeLimit: 60,
+      description: "Moving silt blockages, unstable flow, restricted canal section, and a 60s timer.",
     },
   ];
 
@@ -70,6 +70,9 @@
         turbulence: 0.45,
         splitLanes: false,
         interconnectedBoost: false,
+        siltEnabled: false,
+        restrictedSection: false,
+        unstableFlow: false,
       });
     } else {
       world.setFlowConfig({
@@ -77,6 +80,9 @@
         turbulence: 1.0,
         splitLanes: true,
         interconnectedBoost: level >= 3,
+        siltEnabled: level >= 4,
+        restrictedSection: level >= 4,
+        unstableFlow: level >= 4,
       });
     }
   }
@@ -316,7 +322,7 @@
 
           let chutesBalanced = true;
           if (context.chuteSystem) {
-            const chuteStatus = context.chuteSystem.update(dt, world.getThroughput());
+            const chuteStatus = context.chuteSystem.update(dt, world.getEffectiveThroughput());
             if (chuteStatus.overflowed) {
               sound.playError();
               stateManager.transition(GAME_STATES.GAME_OVER);
