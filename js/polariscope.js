@@ -6,10 +6,10 @@
  */
 function createPolariscopeArray(level = 1) {
   const presets = [
-    { bridgeIndex: 0, targetDeg: 35, startDeg: 0 },
-    { bridgeIndex: 1, targetDeg: 70, startDeg: 25 },
-    { bridgeIndex: 2, targetDeg: 20, startDeg: 65 },
-    { bridgeIndex: 3, targetDeg: 55, startDeg: 10 },
+    { bridgeIndex: 0, targetDeg: 35, startDeg: 0, pattern: "SHEAR_LATTICE" },
+    { bridgeIndex: 1, targetDeg: 70, startDeg: 25, pattern: "TORSION_HELIX" },
+    { bridgeIndex: 2, targetDeg: 20, startDeg: 65, pattern: "ARCH_COMPRESSION" },
+    { bridgeIndex: 3, targetDeg: 55, startDeg: 10, pattern: "NODAL_FRACTURE" },
   ];
 
   const activeCount = Math.min(presets.length, level + 1);
@@ -18,12 +18,14 @@ function createPolariscopeArray(level = 1) {
     return {
       id: idx + 1,
       bridgeIndex: preset.bridgeIndex,
+      pattern: preset.pattern,
       filterAngle: startRad,
       targetFilterAngle: startRad,
       targetAngle: (preset.targetDeg * Math.PI) / 180,
       visibility: 0,
       displayVisibility: 0,
       locked: false,
+      justLocked: false,
       rotationDir: 0, // -1 = CCW, +1 = CW
       feedbackGlow: 0,
     };
@@ -48,8 +50,12 @@ function createPolariscopeArray(level = 1) {
 
   function updateUnitTargets() {
     for (const unit of units) {
+      const wasLocked = unit.locked;
       unit.visibility = computeVisibility(unit.targetFilterAngle, unit.targetAngle);
       unit.locked = unit.visibility >= 0.92;
+      if (!wasLocked && unit.locked) {
+        unit.justLocked = true;
+      }
     }
   }
 
@@ -146,61 +152,119 @@ function createPolariscopeArray(level = 1) {
   function update(dt) {
     const smoothFactor = 1 - Math.exp(-16 * dt);
     const fadeFactor = Math.max(0, dt * 2.8);
+    let newlyLockedCount = 0;
 
     for (const unit of units) {
       unit.filterAngle += (unit.targetFilterAngle - unit.filterAngle) * smoothFactor;
       const liveVis = computeVisibility(unit.filterAngle, unit.targetAngle);
       unit.displayVisibility += (liveVis - unit.displayVisibility) * smoothFactor;
       unit.feedbackGlow = Math.max(0, unit.feedbackGlow - fadeFactor);
+
+      if (unit.justLocked && unit.displayVisibility >= 0.88) {
+        unit.justLocked = false;
+        newlyLockedCount += 1;
+      }
     }
+
+    return newlyLockedCount;
   }
 
   function isAllAligned() {
     return units.every((u) => u.locked && u.displayVisibility >= 0.9);
   }
 
-  function drawHiddenBridgeStressLines(ctx, bridge, visibility, time) {
-    if (visibility <= 0.04) return;
+  function drawHiddenStressPattern(ctx, bridge, unit, time) {
+    const visibility = unit.displayVisibility;
+    if (visibility <= 0.05) return;
+
+    const isHighlighted = unit.locked && visibility >= 0.88;
+    const pulse = isHighlighted ? 0.85 + Math.sin(time * 5) * 0.15 : 1;
 
     ctx.save();
     ctx.translate(bridge.x, bridge.y);
     ctx.rotate(bridge.angle);
-    ctx.globalAlpha = Math.min(1, visibility);
+    ctx.globalAlpha = Math.min(1, visibility * pulse);
 
     const halfL = bridge.length / 2 - 4;
     const halfW = bridge.bridgeWidth / 2 - 2;
 
-    const fringeColors = [
-      "rgba(56, 189, 248, 0.9)",
-      "rgba(251, 191, 36, 0.9)",
-      "rgba(244, 114, 182, 0.95)",
-    ];
-
-    for (let i = 0; i < fringeColors.length; i += 1) {
-      const spread = (i - 1) * (halfW * 0.55);
-      const wave = Math.sin(time * 3 + i) * 2 * visibility;
-      ctx.strokeStyle = fringeColors[i];
-      ctx.lineWidth = 1.6;
+    if (isHighlighted) {
+      // Luminous highlight aura around the bridge deck when aligned
+      ctx.shadowColor = "rgba(52, 211, 153, 0.85)";
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = "rgba(110, 231, 183, 0.9)";
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(-halfL, spread * 0.4);
-      ctx.bezierCurveTo(
-        -halfL * 0.35,
-        spread + wave,
-        halfL * 0.35,
-        -spread - wave,
-        halfL,
-        -spread * 0.4
-      );
+      ctx.roundRect(-halfL - 2, -halfW - 1, (halfL + 2) * 2, (halfW + 1) * 2, 5);
       ctx.stroke();
+      ctx.shadowBlur = 0;
     }
 
-    const nodePositions = [-halfL * 0.72, 0, halfL * 0.72];
-    for (const nx of nodePositions) {
-      ctx.strokeStyle = "rgba(244, 114, 182, 0.85)";
-      ctx.lineWidth = 1.2;
+    if (unit.pattern === "SHEAR_LATTICE") {
+      // Crisscrossing photoelastic shear bands
+      const cols = 4;
+      const stepX = (halfL * 2) / cols;
+      ctx.lineWidth = isHighlighted ? 1.8 : 1.3;
+      for (let i = 0; i < cols; i += 1) {
+        const x1 = -halfL + i * stepX;
+        const x2 = x1 + stepX;
+        ctx.strokeStyle = isHighlighted ? "#6ee7b7" : "rgba(56, 189, 248, 0.9)";
+        ctx.beginPath();
+        ctx.moveTo(x1, -halfW);
+        ctx.lineTo(x2, halfW);
+        ctx.moveTo(x1, halfW);
+        ctx.lineTo(x2, -halfW);
+        ctx.stroke();
+      }
+    } else if (unit.pattern === "TORSION_HELIX") {
+      // Dual intertwined torsion waves
+      const colors = isHighlighted
+        ? ["#6ee7b7", "#fbbf24"]
+        : ["rgba(56, 189, 248, 0.9)", "rgba(244, 114, 182, 0.9)"];
+      for (let p = 0; p < 2; p += 1) {
+        ctx.strokeStyle = colors[p];
+        ctx.lineWidth = isHighlighted ? 1.9 : 1.4;
+        ctx.beginPath();
+        for (let x = -halfL; x <= halfL; x += 4) {
+          const t = (x + halfL) / (halfL * 2);
+          const y = Math.sin(t * Math.PI * 3 + p * Math.PI + time * 2.5) * halfW * 0.78;
+          if (x === -halfL) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    } else if (unit.pattern === "ARCH_COMPRESSION") {
+      // Symmetric load-bearing compression arches
+      ctx.strokeStyle = isHighlighted ? "#fde047" : "rgba(251, 191, 36, 0.9)";
+      ctx.lineWidth = isHighlighted ? 1.9 : 1.4;
+      for (const dir of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(-halfL, dir * halfW * 0.8);
+        ctx.quadraticCurveTo(0, -dir * halfW * 0.65, halfL, dir * halfW * 0.8);
+        ctx.stroke();
+      }
+      ctx.fillStyle = isHighlighted ? "#6ee7b7" : "#38bdf8";
       ctx.beginPath();
-      ctx.arc(nx, 0, 3 + visibility * 4, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.arc(0, 0, isHighlighted ? 4 : 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // NODAL_FRACTURE: radiating stress fissures & interference rings
+      const nodes = [-halfL * 0.55, 0, halfL * 0.55];
+      for (const nx of nodes) {
+        ctx.strokeStyle = isHighlighted ? "#6ee7b7" : "rgba(244, 114, 182, 0.9)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(nx, 0, 3 + visibility * 5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = isHighlighted ? "#fde047" : "rgba(56, 189, 248, 0.85)";
+        ctx.beginPath();
+        ctx.moveTo(nx - 6, -halfW * 0.75);
+        ctx.lineTo(nx + 6, halfW * 0.75);
+        ctx.moveTo(nx + 6, -halfW * 0.75);
+        ctx.lineTo(nx - 6, halfW * 0.75);
+        ctx.stroke();
+      }
     }
 
     ctx.restore();
@@ -318,7 +382,7 @@ function createPolariscopeArray(level = 1) {
       const bridge = bridges[unit.bridgeIndex];
       if (!bridge) continue;
 
-      drawHiddenBridgeStressLines(ctx, bridge, unit.displayVisibility, time);
+      drawHiddenStressPattern(ctx, bridge, unit, time);
       const pos = getUnitPosition(bridge, width, height);
       drawPolariscopeUnit(ctx, unit, pos, bridge, i === selectedIndex);
     }

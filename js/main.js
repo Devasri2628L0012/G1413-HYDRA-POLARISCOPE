@@ -261,7 +261,10 @@
             context.polariscopeArray.rotateSelected(rotSpeed * dt);
           }
 
-          context.polariscopeArray.update(dt);
+          const newlyLocked = context.polariscopeArray.update(dt);
+          if (newlyLocked > 0) {
+            sound.playSuccess();
+          }
 
           if (context.polariscopeArray.isAllAligned()) {
             context.alignTimer += dt;
