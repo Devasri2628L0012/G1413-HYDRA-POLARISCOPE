@@ -445,6 +445,10 @@ function createPolariscopeArray(level = 1) {
     }
   }
 
+  function getHighPrecisionCount() {
+    return units.filter((u) => u.displayVisibility >= 0.97).length;
+  }
+
   return {
     units,
     update,
@@ -457,5 +461,6 @@ function createPolariscopeArray(level = 1) {
     selectNext,
     selectByIndex,
     isAllAligned,
+    getHighPrecisionCount,
   };
 }

@@ -71,6 +71,9 @@
     totalLevels: LEVELS.length,
     score: 0,
     timeRemaining: null,
+    elapsedInLevel: 0,
+    balanceTick: 0,
+    levelBreakdown: { discovery: 0, alignment: 0, throughput: 0, speedBonus: 0 },
     angle: 0,
     pulseTime: 0,
     lastFrameTime: 0,
@@ -90,6 +93,9 @@
     context.polariscopeArray = createPolariscopeArray(level);
     context.chuteSystem = createOutputChuteSystem(level);
     context.timeRemaining = levelDef.timeLimit;
+    context.elapsedInLevel = 0;
+    context.balanceTick = 0;
+    context.levelBreakdown = { discovery: 0, alignment: 0, throughput: 0, speedBonus: 0 };
     context.alignTimer = 0;
     context.levelClearedTriggered = false;
 
@@ -127,16 +133,39 @@
 
   function completeCurrentLevel() {
     sound.playSuccess();
-    const timeBonus = context.timeRemaining ? Math.round(context.timeRemaining * 4) : 0;
-    const levelScore = context.level * 150 + timeBonus;
-    context.score += levelScore;
+
+    // 1. Accurate filter alignment bonus
+    const filterCount = context.polariscopeArray ? context.polariscopeArray.units.length : 1;
+    const highPrecision = context.polariscopeArray ? context.polariscopeArray.getHighPrecisionCount() : 0;
+    const alignmentBonus = filterCount * 40 + highPrecision * 35;
+
+    // 2. Quick level completion bonus
+    const speedBonus =
+      context.timeRemaining !== null
+        ? Math.round(context.timeRemaining * 6)
+        : context.elapsedInLevel < 30
+          ? 75
+          : 25;
+
+    context.levelBreakdown.alignment = alignmentBonus;
+    context.levelBreakdown.speedBonus = speedBonus;
+
+    const completionAward = alignmentBonus + speedBonus;
+    context.score += completionAward;
+    updateHUDScore(context.score);
+
+    const levelTotalScore =
+      context.levelBreakdown.discovery +
+      context.levelBreakdown.throughput +
+      alignmentBonus +
+      speedBonus;
 
     if (!progress.completedLevels.includes(context.level)) {
       progress.completedLevels.push(context.level);
     }
     const prevBest = progress.bestScores[context.level] || 0;
-    if (levelScore > prevBest) {
-      progress.bestScores[context.level] = levelScore;
+    if (levelTotalScore > prevBest) {
+      progress.bestScores[context.level] = levelTotalScore;
     }
     if (context.level >= progress.unlockedLevel && context.level < context.totalLevels) {
       progress.unlockedLevel = context.level + 1;
@@ -352,6 +381,7 @@
       onUpdate(dt) {
         context.angle += dt * (0.6 + context.level * 0.25);
         context.pulseTime += dt;
+        context.elapsedInLevel += dt;
         world.update(dt, view.width, view.height);
 
         if (context.timeRemaining !== null) {
@@ -376,6 +406,10 @@
           const newlyLocked = context.polariscopeArray.update(dt);
           if (newlyLocked > 0) {
             sound.playSuccess();
+            const discoveryPts = newlyLocked * 50;
+            context.score += discoveryPts;
+            context.levelBreakdown.discovery += discoveryPts;
+            updateHUDScore(context.score);
           }
 
           let chutesBalanced = true;
@@ -396,6 +430,15 @@
               sound.playError();
             }
             chutesBalanced = context.chuteSystem.isBalanced();
+            if (chutesBalanced && !chuteStatus.anyOverflow) {
+              context.balanceTick += dt;
+              if (context.balanceTick >= 1.0) {
+                context.balanceTick -= 1.0;
+                context.score += 10;
+                context.levelBreakdown.throughput += 10;
+                updateHUDScore(context.score);
+              }
+            }
           }
 
           if (context.polariscopeArray.isAllAligned() && chutesBalanced) {
@@ -529,8 +572,11 @@
           subtitle: "Polarization locked. Advance to the next logic stage.",
           cardClass: "overlay-card--logic",
           stats: [
-            { label: "Score", value: context.score },
-            { label: "Next Level", value: context.level + 1 },
+            { label: "Discovery", value: `+${context.levelBreakdown.discovery}` },
+            { label: "Alignment", value: `+${context.levelBreakdown.alignment}` },
+            { label: "Throughput", value: `+${context.levelBreakdown.throughput}` },
+            { label: "Speed Bonus", value: `+${context.levelBreakdown.speedBonus}` },
+            { label: "Total Score", value: context.score },
           ],
           actions: [
             {
