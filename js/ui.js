@@ -296,13 +296,37 @@ function renderSoundSettingsPanel(
 /**
  * Renders the reusable gameplay HUD bar.
  */
-function renderHUD(container, { level, totalLevels, score, onPause, onCompleteLevel, onGameOver }) {
+function renderHUD(
+  container,
+  { level, totalLevels, score, throughput = 1.0, onThroughputChange, onPause, onCompleteLevel, onGameOver }
+) {
   clearContainer(container);
   container.classList.add("is-visible");
 
   const left = createElement("div", "hud-group");
   left.appendChild(createElement("span", "hud-badge", `Level ${level} / ${totalLevels}`));
   left.appendChild(createElement("span", "hud-badge", `Score: ${score}`));
+
+  if (onThroughputChange) {
+    const flowControl = createElement("div", "hud-flow");
+    const flowLabel = createElement("span", "hud-flow-label", `Flow ${throughput.toFixed(1)}x`);
+    const slider = document.createElement("input");
+    slider.type = "range";
+    slider.min = "0.2";
+    slider.max = "2.5";
+    slider.step = "0.1";
+    slider.value = String(throughput);
+    slider.className = "hud-flow-slider";
+    slider.setAttribute("aria-label", "Canal water throughput");
+    slider.addEventListener("input", (e) => {
+      const nextVal = Number(e.target.value);
+      flowLabel.textContent = `Flow ${nextVal.toFixed(1)}x`;
+      onThroughputChange(nextVal);
+    });
+    flowControl.appendChild(flowLabel);
+    flowControl.appendChild(slider);
+    left.appendChild(flowControl);
+  }
 
   const right = createElement("div", "hud-group");
   if (onCompleteLevel) {

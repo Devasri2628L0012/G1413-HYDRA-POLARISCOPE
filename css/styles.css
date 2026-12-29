@@ -71,6 +71,31 @@ body {
   backdrop-filter: blur(8px);
 }
 
+.hud-flow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  backdrop-filter: blur(8px);
+}
+
+.hud-flow-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #7dd3fc;
+  min-width: 64px;
+}
+
+.hud-flow-slider {
+  width: 84px;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+
 /* Overlay */
 .overlay {
   position: absolute;

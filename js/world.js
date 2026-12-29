@@ -2,19 +2,50 @@
  * Reusable HTML5 Canvas renderer for braided delta canals, interconnected waterways,
  * transparent glass bridges, and a decorative futuristic polariscope structure.
  */
-function createDeltaWorldRenderer() {
+function createDeltaWorldRenderer(initialFlow = {}) {
+  const flowConfig = {
+    throughput: typeof initialFlow.throughput === "number" ? initialFlow.throughput : 1.0,
+    turbulence: typeof initialFlow.turbulence === "number" ? initialFlow.turbulence : 1.0,
+    baseParticleSpeed: 0.14,
+  };
+
+  let flowPhase = 0;
+
   const canalDefs = [
-    { offsetY: -0.26, amp: 0.065, freq: 2.1, phase: 0.0, width: 28, speed: 46 },
-    { offsetY: -0.09, amp: 0.08, freq: 1.7, phase: 1.4, width: 34, speed: 58 },
-    { offsetY: 0.09, amp: 0.08, freq: 1.9, phase: 2.8, width: 34, speed: 52 },
-    { offsetY: 0.26, amp: 0.065, freq: 2.2, phase: 4.1, width: 26, speed: 44 },
+    { offsetY: -0.26, amp: 0.065, freq: 2.1, phase: 0.0, width: 28, speed: 46, flowRate: 0.9, particles: 9 },
+    { offsetY: -0.09, amp: 0.08, freq: 1.7, phase: 1.4, width: 34, speed: 58, flowRate: 1.2, particles: 12 },
+    { offsetY: 0.09, amp: 0.08, freq: 1.9, phase: 2.8, width: 34, speed: 52, flowRate: 1.1, particles: 12 },
+    { offsetY: 0.26, amp: 0.065, freq: 2.2, phase: 4.1, width: 26, speed: 44, flowRate: 0.85, particles: 9 },
   ];
 
-  function getCanalY(canal, x, width, height, time) {
+  function setThroughput(value) {
+    flowConfig.throughput = Math.max(0.2, Math.min(2.5, Number(value)));
+  }
+
+  function getThroughput() {
+    return flowConfig.throughput;
+  }
+
+  function setFlowConfig(partial = {}) {
+    if (typeof partial.throughput === "number") setThroughput(partial.throughput);
+    if (typeof partial.turbulence === "number") {
+      flowConfig.turbulence = Math.max(0.2, Math.min(2.5, partial.turbulence));
+    }
+  }
+
+  function getFlowConfig() {
+    return { ...flowConfig };
+  }
+
+  function update(dt) {
+    flowPhase += dt * flowConfig.throughput;
+  }
+
+  function getCanalY(canal, x, width, height, phase) {
     const t = x / Math.max(width, 1);
     const base = height * (0.5 + canal.offsetY);
     const wave =
-      Math.sin(t * Math.PI * canal.freq + canal.phase + time * 0.25) *
+      Math.sin(t * Math.PI * canal.freq + canal.phase + phase * 0.25 * flowConfig.turbulence) *
       height *
       canal.amp;
     const secondary =
@@ -24,8 +55,17 @@ function createDeltaWorldRenderer() {
     return base + wave + secondary;
   }
 
-  function drawBraidedCanals(ctx, width, height, time) {
+  function evalQuadBezier(p0, p1, p2, t) {
+    const inv = 1 - t;
+    return {
+      x: inv * inv * p0.x + 2 * inv * t * p1.x + t * t * p2.x,
+      y: inv * inv * p0.y + 2 * inv * t * p1.y + t * t * p2.y,
+    };
+  }
+
+  function drawBraidedCanals(ctx, width, height, phase) {
     const step = 18;
+    const tpNorm = Math.min(1, flowConfig.throughput / 2.5);
 
     ctx.save();
     ctx.lineCap = "round";
@@ -40,21 +80,34 @@ function createDeltaWorldRenderer() {
         if ((i + j) % 2 !== 0) continue;
         const x1 = width * linkXFractions[j];
         const x2 = x1 + width * 0.06 * (i % 2 === 0 ? 1 : -1);
-        const y1 = getCanalY(cA, x1, width, height, time);
-        const y2 = getCanalY(cB, x2, width, height, time);
+        const y1 = getCanalY(cA, x1, width, height, phase);
+        const y2 = getCanalY(cB, x2, width, height, phase);
+        const cx = (x1 + x2) / 2 + 16;
+        const cy = (y1 + y2) / 2;
 
         // Canal bed
         ctx.strokeStyle = "rgba(8, 47, 73, 0.75)";
         ctx.lineWidth = 18;
         ctx.beginPath();
         ctx.moveTo(x1, y1);
-        ctx.quadraticCurveTo((x1 + x2) / 2 + 16, (y1 + y2) / 2, x2, y2);
+        ctx.quadraticCurveTo(cx, cy, x2, y2);
         ctx.stroke();
 
-        // Glowing water core
-        ctx.strokeStyle = "rgba(14, 165, 233, 0.28)";
+        // Glowing water core scaled by throughput
+        ctx.strokeStyle = `rgba(14, 165, 233, ${0.2 + tpNorm * 0.28})`;
         ctx.lineWidth = 10;
         ctx.stroke();
+
+        // Animated water packets moving through the cross-link canal
+        const linkParticles = 3;
+        for (let p = 0; p < linkParticles; p += 1) {
+          const t = (phase * 0.45 + p / linkParticles + (i + j) * 0.17) % 1;
+          const pt = evalQuadBezier({ x: x1, y: y1 }, { x: cx, y: cy }, { x: x2, y: y2 }, t);
+          ctx.fillStyle = `rgba(165, 243, 252, ${0.4 + tpNorm * 0.45})`;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 2.2 + tpNorm * 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
 
@@ -62,7 +115,7 @@ function createDeltaWorldRenderer() {
     for (const canal of canalDefs) {
       ctx.beginPath();
       for (let x = -20; x <= width + 20; x += step) {
-        const y = getCanalY(canal, x, width, height, time);
+        const y = getCanalY(canal, x, width, height, phase);
         if (x === -20) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
@@ -78,18 +131,29 @@ function createDeltaWorldRenderer() {
       ctx.stroke();
 
       // Luminous current stream
-      ctx.strokeStyle = "rgba(34, 211, 238, 0.26)";
+      ctx.strokeStyle = `rgba(34, 211, 238, ${0.18 + tpNorm * 0.26})`;
       ctx.lineWidth = canal.width * 0.45;
       ctx.stroke();
 
       // Animated flow dashes
       ctx.save();
       ctx.setLineDash([14, 28]);
-      ctx.lineDashOffset = -time * canal.speed;
-      ctx.strokeStyle = "rgba(165, 243, 252, 0.35)";
+      ctx.lineDashOffset = -phase * canal.speed;
+      ctx.strokeStyle = `rgba(165, 243, 252, ${0.28 + tpNorm * 0.35})`;
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.restore();
+
+      // Animated water particles drifting along each braided canal
+      for (let p = 0; p < canal.particles; p += 1) {
+        const u = (phase * flowConfig.baseParticleSpeed * canal.flowRate + p / canal.particles) % 1;
+        const px = -20 + u * (width + 40);
+        const py = getCanalY(canal, px, width, height, phase) + Math.sin(u * 14 + p) * (canal.width * 0.16);
+        ctx.fillStyle = `rgba(186, 230, 253, ${0.42 + tpNorm * 0.45})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 2 + tpNorm * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     ctx.restore();
@@ -146,10 +210,11 @@ function createDeltaWorldRenderer() {
   ];
 
   function getBridges(width, height, time) {
+    const activePhase = typeof time === "number" ? flowPhase : flowPhase;
     return bridgeSpots.map((spot) => {
       const canal = canalDefs[spot.canalIndex];
       const x = width * spot.xFrac;
-      const y = getCanalY(canal, x, width, height, time);
+      const y = getCanalY(canal, x, width, height, activePhase);
       return {
         x,
         y,
@@ -272,13 +337,18 @@ function createDeltaWorldRenderer() {
   }
 
   function render(ctx, width, height, { angle = 0, time = 0, polariscopeAlpha = 1 } = {}) {
-    drawBraidedCanals(ctx, width, height, time);
-    drawAllBridges(ctx, width, height, time);
+    drawBraidedCanals(ctx, width, height, flowPhase);
+    drawAllBridges(ctx, width, height, flowPhase);
     drawFuturisticPolariscope(ctx, width, height, angle, time, polariscopeAlpha);
   }
 
   return {
+    update,
     render,
     getBridges,
+    setThroughput,
+    getThroughput,
+    setFlowConfig,
+    getFlowConfig,
   };
 }

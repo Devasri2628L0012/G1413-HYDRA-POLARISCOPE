@@ -216,6 +216,7 @@
       onUpdate(dt) {
         context.angle += dt * 0.35;
         context.pulseTime += dt;
+        world.update(dt);
       },
       onRender(ctx, width, height) {
         view.clear("#0b0f14");
@@ -237,6 +238,8 @@
           level: context.level,
           totalLevels: context.totalLevels,
           score: context.score,
+          throughput: world.getThroughput(),
+          onThroughputChange: (val) => world.setThroughput(val),
           onPause: () => {
             sound.playClick();
             stateManager.transition(GAME_STATES.PAUSED);
@@ -251,6 +254,7 @@
       onUpdate(dt) {
         context.angle += dt * (0.6 + context.level * 0.25);
         context.pulseTime += dt;
+        world.update(dt);
 
         if (context.polariscopeArray) {
           const rotSpeed = 2.1; // rad/s
@@ -486,6 +490,7 @@
       onUpdate(dt) {
         context.angle += dt * 0.5;
         context.pulseTime += dt;
+        world.update(dt);
       },
       onRender(ctx, width, height) {
         view.clear("#0b0f14");
