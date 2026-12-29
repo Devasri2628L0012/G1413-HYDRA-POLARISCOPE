@@ -5,6 +5,10 @@
 function createOutputChuteSystem(level = 1) {
   const levelPresets = [
     {
+      a: { label: "CHUTE A", targetMin: 0.15, targetMax: 0.4, safeLimit: 0.95 },
+      b: { label: "CHUTE B", targetMin: 0.15, targetMax: 0.4, safeLimit: 0.95 },
+    },
+    {
       a: { label: "CHUTE A", targetMin: 0.4, targetMax: 0.7, safeLimit: 1.05 },
       b: { label: "CHUTE B", targetMin: 0.4, targetMax: 0.7, safeLimit: 1.05 },
     },
