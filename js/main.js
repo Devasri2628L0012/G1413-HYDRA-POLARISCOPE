@@ -3,6 +3,7 @@
   const hudEl = document.getElementById("hud");
   const overlayEl = document.getElementById("overlay");
   const sound = createSoundManager();
+  const world = createDeltaWorldRenderer();
 
   const LEVELS = [
     {
@@ -115,43 +116,6 @@
     ctx.restore();
   }
 
-  function drawPolariscope(ctx, width, height, angle, alpha = 1) {
-    const cx = width / 2;
-    const cy = height / 2;
-    const radius = Math.min(width, height) * 0.24;
-
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.translate(cx, cy);
-
-    // Outer ring
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Rotating polarization axis
-    ctx.rotate(angle);
-    ctx.strokeStyle = "rgba(125, 211, 252, 0.7)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-radius, 0);
-    ctx.lineTo(radius, 0);
-    ctx.moveTo(0, -radius);
-    ctx.lineTo(0, radius);
-    ctx.stroke();
-
-    // Inner ring
-    ctx.strokeStyle = "#0ea5e9";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius * 0.45, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.restore();
-  }
-
   function showMenuView(viewName) {
     context.menuView = viewName;
 
@@ -245,7 +209,11 @@
       onRender(ctx, width, height) {
         view.clear("#0b0f14");
         drawLogicCircuitBackground(ctx, width, height, context.pulseTime, context.pointer);
-        drawPolariscope(ctx, width, height, context.angle, 0.35);
+        world.render(ctx, width, height, {
+          angle: context.angle,
+          time: context.pulseTime,
+          polariscopeAlpha: 0.45,
+        });
       },
     })
     .register(GAME_STATES.PLAYING, {
@@ -268,10 +236,15 @@
       },
       onUpdate(dt) {
         context.angle += dt * (0.6 + context.level * 0.25);
+        context.pulseTime += dt;
       },
       onRender(ctx, width, height) {
         view.clear("#0b0f14");
-        drawPolariscope(ctx, width, height, context.angle, 1);
+        world.render(ctx, width, height, {
+          angle: context.angle,
+          time: context.pulseTime,
+          polariscopeAlpha: 1,
+        });
 
         ctx.save();
         ctx.fillStyle = "#94a3b8";
@@ -326,7 +299,11 @@
       },
       onRender(ctx, width, height) {
         view.clear("#0b0f14");
-        drawPolariscope(ctx, width, height, context.angle, 0.35);
+        world.render(ctx, width, height, {
+          angle: context.angle,
+          time: context.pulseTime,
+          polariscopeAlpha: 0.4,
+        });
       },
     })
     .register(GAME_STATES.LEVEL_COMPLETE, {
@@ -367,7 +344,11 @@
       },
       onRender(ctx, width, height) {
         view.clear("#0b0f14");
-        drawPolariscope(ctx, width, height, context.angle, 0.4);
+        world.render(ctx, width, height, {
+          angle: context.angle,
+          time: context.pulseTime,
+          polariscopeAlpha: 0.5,
+        });
       },
     })
     .register(GAME_STATES.GAME_OVER, {
@@ -407,7 +388,11 @@
       },
       onRender(ctx, width, height) {
         view.clear("#0b0f14");
-        drawPolariscope(ctx, width, height, context.angle, 0.25);
+        world.render(ctx, width, height, {
+          angle: context.angle,
+          time: context.pulseTime,
+          polariscopeAlpha: 0.3,
+        });
       },
     })
     .register(GAME_STATES.VICTORY, {
@@ -447,10 +432,15 @@
       },
       onUpdate(dt) {
         context.angle += dt * 0.5;
+        context.pulseTime += dt;
       },
       onRender(ctx, width, height) {
         view.clear("#0b0f14");
-        drawPolariscope(ctx, width, height, context.angle, 0.7);
+        world.render(ctx, width, height, {
+          angle: context.angle,
+          time: context.pulseTime,
+          polariscopeAlpha: 0.85,
+        });
       },
     });
 
