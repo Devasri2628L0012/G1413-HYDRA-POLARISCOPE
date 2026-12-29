@@ -1,5 +1,5 @@
 /**
- * Reusable DOM UI helper functions for overlays and HUD.
+ * Reusable DOM UI helper functions for overlays, logic-themed menus, and HUD.
  */
 function createElement(tag, className, text) {
   const el = document.createElement(tag);
@@ -8,10 +8,28 @@ function createElement(tag, className, text) {
   return el;
 }
 
-function createButton({ label, onClick, variant = "primary" }) {
-  const button = createElement("button", `btn btn--${variant}`, label);
+function createButton({
+  label,
+  code,
+  onClick,
+  onHover,
+  variant = "primary",
+  className = "",
+}) {
+  const button = createElement("button", `btn btn--${variant} ${className}`.trim());
   button.type = "button";
-  button.addEventListener("click", onClick);
+
+  if (code) {
+    button.appendChild(createElement("span", "btn-code", code));
+  }
+  button.appendChild(createElement("span", "btn-label", label));
+
+  if (onClick) {
+    button.addEventListener("click", onClick);
+  }
+  if (onHover) {
+    button.addEventListener("mouseenter", onHover);
+  }
   return button;
 }
 
@@ -24,11 +42,19 @@ function clearContainer(container) {
 /**
  * Renders a reusable centered overlay screen card.
  */
-function renderOverlayScreen(container, { title, subtitle, stats = [], actions = [] }) {
+function renderOverlayScreen(
+  container,
+  { badge, title, subtitle, stats = [], bodyContent = null, actions = [], cardClass = "" }
+) {
   clearContainer(container);
   container.classList.add("is-visible");
 
-  const card = createElement("div", "overlay-card");
+  const card = createElement("div", `overlay-card ${cardClass}`.trim());
+
+  if (badge) {
+    card.appendChild(createElement("div", "overlay-badge", badge));
+  }
+
   card.appendChild(createElement("h1", "overlay-title", title));
 
   if (subtitle) {
@@ -46,6 +72,10 @@ function renderOverlayScreen(container, { title, subtitle, stats = [], actions =
     card.appendChild(statsRow);
   }
 
+  if (bodyContent) {
+    card.appendChild(bodyContent);
+  }
+
   if (actions.length > 0) {
     const actionsRow = createElement("div", "overlay-actions");
     for (const action of actions) {
@@ -60,6 +90,207 @@ function renderOverlayScreen(container, { title, subtitle, stats = [], actions =
 function hideOverlay(container) {
   clearContainer(container);
   container.classList.remove("is-visible");
+}
+
+/**
+ * Renders the interactive logic-themed Main Menu.
+ */
+function renderLogicMenu(
+  container,
+  { selectedLevel, soundEnabled, onStart, onInstructions, onLevelSelect, onSoundSettings, onHover }
+) {
+  const statusStrip = createElement("div", "logic-status-strip");
+  statusStrip.appendChild(createElement("span", "logic-chip", `NODE: LVL_0${selectedLevel}`));
+  statusStrip.appendChild(
+    createElement("span", `logic-chip ${soundEnabled ? "is-active" : ""}`, `AUDIO: ${soundEnabled ? "ON" : "OFF"}`)
+  );
+
+  renderOverlayScreen(container, {
+    badge: "LOGIC // POLARISCOPE_SYS v1.0",
+    title: "HYDRA POLARISCOPE",
+    subtitle: "Route polarized logic beams through calibrated gates and stabilize every circuit.",
+    bodyContent: statusStrip,
+    cardClass: "overlay-card--logic",
+    actions: [
+      {
+        code: "01",
+        label: "Start Game",
+        variant: "primary",
+        onClick: onStart,
+        onHover,
+      },
+      {
+        code: "02",
+        label: "Level Selection",
+        variant: "secondary",
+        onClick: onLevelSelect,
+        onHover,
+      },
+      {
+        code: "03",
+        label: "Instructions",
+        variant: "secondary",
+        onClick: onInstructions,
+        onHover,
+      },
+      {
+        code: "04",
+        label: `Sound Settings (${soundEnabled ? "ON" : "OFF"})`,
+        variant: "secondary",
+        onClick: onSoundSettings,
+        onHover,
+      },
+    ],
+  });
+}
+
+/**
+ * Renders the Instructions panel.
+ */
+function renderInstructionsPanel(container, { onBack, onHover }) {
+  const list = createElement("div", "logic-panel");
+
+  const rules = [
+    { gate: "AND", text: "Align the polarization axis with active logic nodes to charge the circuit." },
+    { gate: "XOR", text: "Monitor phase shifts as level frequency increases across stages." },
+    { gate: "SYS", text: "Press P or Esc during gameplay to pause, restart, or return to menu." },
+  ];
+
+  for (const rule of rules) {
+    const row = createElement("div", "logic-rule");
+    row.appendChild(createElement("span", "logic-gate-tag", rule.gate));
+    row.appendChild(createElement("p", "logic-rule-text", rule.text));
+    list.appendChild(row);
+  }
+
+  renderOverlayScreen(container, {
+    badge: "MANUAL // TRUTH_TABLE",
+    title: "INSTRUCTIONS",
+    subtitle: "Core logic rules & controls",
+    bodyContent: list,
+    cardClass: "overlay-card--logic",
+    actions: [
+      {
+        code: "00",
+        label: "Back to Menu",
+        variant: "primary",
+        onClick: onBack,
+        onHover,
+      },
+    ],
+  });
+}
+
+/**
+ * Renders the Level Selection panel.
+ */
+function renderLevelSelectPanel(container, { levels, selectedLevel, onSelectLevel, onBack, onHover }) {
+  const grid = createElement("div", "level-grid");
+
+  for (const lvl of levels) {
+    const isSelected = lvl.id === selectedLevel;
+    const item = createElement("button", `level-card ${isSelected ? "is-selected" : ""}`);
+    item.type = "button";
+
+    const header = createElement("div", "level-card-head");
+    header.appendChild(createElement("span", "level-code", `0${lvl.id}`));
+    header.appendChild(createElement("span", "level-diff", lvl.difficulty));
+
+    item.appendChild(header);
+    item.appendChild(createElement("div", "level-name", lvl.name));
+    item.appendChild(createElement("div", "level-desc", lvl.description));
+
+    item.addEventListener("click", () => onSelectLevel(lvl.id));
+    if (onHover) item.addEventListener("mouseenter", onHover);
+    grid.appendChild(item);
+  }
+
+  renderOverlayScreen(container, {
+    badge: "SECTOR // LEVEL_MATRIX",
+    title: "LEVEL SELECTION",
+    subtitle: "Choose a logic circuit to initialize",
+    bodyContent: grid,
+    cardClass: "overlay-card--logic",
+    actions: [
+      {
+        code: "00",
+        label: "Back to Menu",
+        variant: "secondary",
+        onClick: onBack,
+        onHover,
+      },
+    ],
+  });
+}
+
+/**
+ * Renders the Sound Settings panel.
+ */
+function renderSoundSettingsPanel(
+  container,
+  { enabled, volume, onToggleEnabled, onChangeVolume, onTestSound, onBack, onHover }
+) {
+  const panel = createElement("div", "logic-panel");
+
+  // Audio toggle row
+  const toggleRow = createElement("div", "setting-row");
+  toggleRow.appendChild(createElement("span", "setting-label", "Master Audio"));
+  const toggleBtn = createButton({
+    label: enabled ? "ENABLED [1]" : "MUTED [0]",
+    variant: enabled ? "primary" : "danger",
+    onClick: onToggleEnabled,
+    onHover,
+    className: "btn--compact",
+  });
+  toggleRow.appendChild(toggleBtn);
+  panel.appendChild(toggleRow);
+
+  // Volume slider row
+  const volRow = createElement("div", "setting-row setting-row--stack");
+  const volHeader = createElement("div", "setting-row-head");
+  volHeader.appendChild(createElement("span", "setting-label", "Signal Gain"));
+  const volValue = createElement("span", "setting-value", `${Math.round(volume * 100)}%`);
+  volHeader.appendChild(volValue);
+
+  const slider = document.createElement("input");
+  slider.type = "range";
+  slider.min = "0";
+  slider.max = "100";
+  slider.value = String(Math.round(volume * 100));
+  slider.className = "logic-slider";
+  slider.addEventListener("input", (e) => {
+    const nextVol = Number(e.target.value) / 100;
+    volValue.textContent = `${e.target.value}%`;
+    onChangeVolume(nextVol);
+  });
+
+  volRow.appendChild(volHeader);
+  volRow.appendChild(slider);
+  panel.appendChild(volRow);
+
+  renderOverlayScreen(container, {
+    badge: "SYS // AUDIO_SYNTH",
+    title: "SOUND SETTINGS",
+    subtitle: "Configure synthesized logic feedback",
+    bodyContent: panel,
+    cardClass: "overlay-card--logic",
+    actions: [
+      {
+        code: "TX",
+        label: "Test Signal",
+        variant: "secondary",
+        onClick: onTestSound,
+        onHover,
+      },
+      {
+        code: "00",
+        label: "Back to Menu",
+        variant: "primary",
+        onClick: onBack,
+        onHover,
+      },
+    ],
+  });
 }
 
 /**
