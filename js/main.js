@@ -113,7 +113,7 @@
         siltEnabled: level >= 4,
         restrictedSection: level >= 4,
         unstableFlow: level >= 4,
-        floodgatesEnabled: level >= 4,
+        floodgatesEnabled: level >= 3,
       });
     }
   }
@@ -651,9 +651,16 @@
       },
     });
 
-  // Pointer interaction for circuit background & rotatable polariscope cross filters
+  // Pointer interaction for silted floodgate locks & rotatable polariscope cross filters
   view.canvas.addEventListener("pointerdown", (event) => {
-    if (!stateManager.is(GAME_STATES.PLAYING) || !context.polariscopeArray) return;
+    if (!stateManager.is(GAME_STATES.PLAYING)) return;
+
+    if (world.handlePointerDown(event.clientX, event.clientY, view.width, view.height)) {
+      sound.playSuccess();
+      return;
+    }
+
+    if (!context.polariscopeArray) return;
     const bridges = world.getBridges(view.width, view.height, context.pulseTime);
     if (context.polariscopeArray.handlePointerDown(event.clientX, event.clientY, bridges, view.width, view.height)) {
       sound.playClick();

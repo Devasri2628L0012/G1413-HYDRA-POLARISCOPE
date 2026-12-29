@@ -18,8 +18,8 @@ function createDeltaWorldRenderer(initialFlow = {}) {
   let flowPhase = 0;
 
   const floodgates = [
-    { canalIndex: 0, xFrac: 0.44, freq: 0.55, phase: 0.0 },
-    { canalIndex: 2, xFrac: 0.52, freq: 0.7, phase: 2.1 },
+    { id: 1, canalIndex: 0, xFrac: 0.44, freq: 0.55, phase: 0.0, silted: false, siltTimer: 0, cooldown: 5.5, flushFlash: 0 },
+    { id: 2, canalIndex: 2, xFrac: 0.52, freq: 0.7, phase: 2.1, silted: false, siltTimer: 0, cooldown: 9.0, flushFlash: 0 },
   ];
 
   const siltBlockages = [
@@ -70,7 +70,27 @@ function createDeltaWorldRenderer(initialFlow = {}) {
   }
 
   function getFloodgateOpenness(gate, phase) {
+    if (gate.silted) return 0.2;
     return 0.5 + 0.45 * Math.sin(phase * gate.freq + gate.phase);
+  }
+
+  function handlePointerDown(px, py, width, height) {
+    if (!flowConfig.floodgatesEnabled) return false;
+    for (const gate of floodgates) {
+      const canal = canalDefs[gate.canalIndex];
+      const gx = width * gate.xFrac;
+      const gy = getCanalY(canal, gx, width, height, flowPhase);
+      if (Math.hypot(px - gx, py - gy) <= 28) {
+        if (gate.silted) {
+          gate.silted = false;
+          gate.siltTimer = 0;
+          gate.cooldown = 10 + gate.id * 2;
+          gate.flushFlash = 1;
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   function getEffectiveThroughput() {
@@ -97,6 +117,25 @@ function createDeltaWorldRenderer(initialFlow = {}) {
 
   function update(dt) {
     flowPhase += dt * flowConfig.throughput;
+
+    if (flowConfig.floodgatesEnabled) {
+      for (const gate of floodgates) {
+        gate.flushFlash = Math.max(0, gate.flushFlash - dt * 2.5);
+        if (gate.silted) {
+          gate.siltTimer -= dt;
+          if (gate.siltTimer <= 0) {
+            gate.silted = false;
+            gate.cooldown = 8 + gate.id * 2;
+          }
+        } else {
+          gate.cooldown -= dt;
+          if (gate.cooldown <= 0) {
+            gate.silted = true;
+            gate.siltTimer = 9.0; // Temporarily restricts flow for 9s unless flushed
+          }
+        }
+      }
+    }
   }
 
   function getCanalY(canal, x, width, height, phase) {
@@ -289,23 +328,47 @@ function createDeltaWorldRenderer(initialFlow = {}) {
         ctx.translate(gx, gy);
 
         // Gate pylons
-        ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
-        ctx.strokeStyle = openness < 0.35 ? "#f87171" : "#38bdf8";
-        ctx.lineWidth = 1.5;
+        ctx.fillStyle = gate.silted ? "rgba(120, 53, 15, 0.95)" : "rgba(15, 23, 42, 0.92)";
+        ctx.strokeStyle = gate.silted
+          ? "#f59e0b"
+          : gate.flushFlash > 0.1
+            ? "#34d399"
+            : openness < 0.35
+              ? "#f87171"
+              : "#38bdf8";
+        ctx.lineWidth = gate.silted ? 2 : 1.5;
 
         // Upper & lower sliding gate leaves
         const leafH = Math.max(4, canal.width * 0.55 - gap);
-        ctx.fillRect(-6, -canal.width * 0.65, 12, leafH);
-        ctx.strokeRect(-6, -canal.width * 0.65, 12, leafH);
+        ctx.fillRect(-7, -canal.width * 0.65, 14, leafH);
+        ctx.strokeRect(-7, -canal.width * 0.65, 14, leafH);
 
-        ctx.fillRect(-6, gap, 12, leafH);
-        ctx.strokeRect(-6, gap, 12, leafH);
+        ctx.fillRect(-7, gap, 14, leafH);
+        ctx.strokeRect(-7, gap, 14, leafH);
 
         // Status indicator dot
-        ctx.fillStyle = openness < 0.35 ? "#ef4444" : openness > 0.7 ? "#34d399" : "#fbbf24";
+        ctx.fillStyle = gate.silted
+          ? "#f59e0b"
+          : openness < 0.35
+            ? "#ef4444"
+            : openness > 0.7
+              ? "#34d399"
+              : "#fbbf24";
         ctx.beginPath();
-        ctx.arc(0, -canal.width * 0.85, 3, 0, Math.PI * 2);
+        ctx.arc(0, -canal.width * 0.85, 3.5, 0, Math.PI * 2);
         ctx.fill();
+
+        if (gate.silted) {
+          ctx.fillStyle = "#fde047";
+          ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+          ctx.textAlign = "center";
+          ctx.fillText("SILTED LOCK (CLICK)", 0, canal.width * 0.95 + 8);
+        } else if (gate.flushFlash > 0.1) {
+          ctx.fillStyle = "#6ee7b7";
+          ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+          ctx.textAlign = "center";
+          ctx.fillText("FLUSHED", 0, canal.width * 0.95 + 8);
+        }
 
         ctx.restore();
       }
@@ -410,23 +473,47 @@ function createDeltaWorldRenderer(initialFlow = {}) {
         ctx.translate(gx, gy);
 
         // Gate pylons
-        ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
-        ctx.strokeStyle = openness < 0.35 ? "#f87171" : "#38bdf8";
-        ctx.lineWidth = 1.5;
+        ctx.fillStyle = gate.silted ? "rgba(120, 53, 15, 0.95)" : "rgba(15, 23, 42, 0.92)";
+        ctx.strokeStyle = gate.silted
+          ? "#f59e0b"
+          : gate.flushFlash > 0.1
+            ? "#34d399"
+            : openness < 0.35
+              ? "#f87171"
+              : "#38bdf8";
+        ctx.lineWidth = gate.silted ? 2 : 1.5;
 
         // Upper & lower sliding gate leaves
         const leafH = Math.max(4, canal.width * 0.55 - gap);
-        ctx.fillRect(-6, -canal.width * 0.65, 12, leafH);
-        ctx.strokeRect(-6, -canal.width * 0.65, 12, leafH);
+        ctx.fillRect(-7, -canal.width * 0.65, 14, leafH);
+        ctx.strokeRect(-7, -canal.width * 0.65, 14, leafH);
 
-        ctx.fillRect(-6, gap, 12, leafH);
-        ctx.strokeRect(-6, gap, 12, leafH);
+        ctx.fillRect(-7, gap, 14, leafH);
+        ctx.strokeRect(-7, gap, 14, leafH);
 
         // Status indicator dot
-        ctx.fillStyle = openness < 0.35 ? "#ef4444" : openness > 0.7 ? "#34d399" : "#fbbf24";
+        ctx.fillStyle = gate.silted
+          ? "#f59e0b"
+          : openness < 0.35
+            ? "#ef4444"
+            : openness > 0.7
+              ? "#34d399"
+              : "#fbbf24";
         ctx.beginPath();
-        ctx.arc(0, -canal.width * 0.85, 3, 0, Math.PI * 2);
+        ctx.arc(0, -canal.width * 0.85, 3.5, 0, Math.PI * 2);
         ctx.fill();
+
+        if (gate.silted) {
+          ctx.fillStyle = "#fde047";
+          ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+          ctx.textAlign = "center";
+          ctx.fillText("SILTED LOCK (CLICK)", 0, canal.width * 0.95 + 8);
+        } else if (gate.flushFlash > 0.1) {
+          ctx.fillStyle = "#6ee7b7";
+          ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+          ctx.textAlign = "center";
+          ctx.fillText("FLUSHED", 0, canal.width * 0.95 + 8);
+        }
 
         ctx.restore();
       }
@@ -622,23 +709,47 @@ function createDeltaWorldRenderer(initialFlow = {}) {
         ctx.translate(gx, gy);
 
         // Gate pylons
-        ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
-        ctx.strokeStyle = openness < 0.35 ? "#f87171" : "#38bdf8";
-        ctx.lineWidth = 1.5;
+        ctx.fillStyle = gate.silted ? "rgba(120, 53, 15, 0.95)" : "rgba(15, 23, 42, 0.92)";
+        ctx.strokeStyle = gate.silted
+          ? "#f59e0b"
+          : gate.flushFlash > 0.1
+            ? "#34d399"
+            : openness < 0.35
+              ? "#f87171"
+              : "#38bdf8";
+        ctx.lineWidth = gate.silted ? 2 : 1.5;
 
         // Upper & lower sliding gate leaves
         const leafH = Math.max(4, canal.width * 0.55 - gap);
-        ctx.fillRect(-6, -canal.width * 0.65, 12, leafH);
-        ctx.strokeRect(-6, -canal.width * 0.65, 12, leafH);
+        ctx.fillRect(-7, -canal.width * 0.65, 14, leafH);
+        ctx.strokeRect(-7, -canal.width * 0.65, 14, leafH);
 
-        ctx.fillRect(-6, gap, 12, leafH);
-        ctx.strokeRect(-6, gap, 12, leafH);
+        ctx.fillRect(-7, gap, 14, leafH);
+        ctx.strokeRect(-7, gap, 14, leafH);
 
         // Status indicator dot
-        ctx.fillStyle = openness < 0.35 ? "#ef4444" : openness > 0.7 ? "#34d399" : "#fbbf24";
+        ctx.fillStyle = gate.silted
+          ? "#f59e0b"
+          : openness < 0.35
+            ? "#ef4444"
+            : openness > 0.7
+              ? "#34d399"
+              : "#fbbf24";
         ctx.beginPath();
-        ctx.arc(0, -canal.width * 0.85, 3, 0, Math.PI * 2);
+        ctx.arc(0, -canal.width * 0.85, 3.5, 0, Math.PI * 2);
         ctx.fill();
+
+        if (gate.silted) {
+          ctx.fillStyle = "#fde047";
+          ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+          ctx.textAlign = "center";
+          ctx.fillText("SILTED LOCK (CLICK)", 0, canal.width * 0.95 + 8);
+        } else if (gate.flushFlash > 0.1) {
+          ctx.fillStyle = "#6ee7b7";
+          ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+          ctx.textAlign = "center";
+          ctx.fillText("FLUSHED", 0, canal.width * 0.95 + 8);
+        }
 
         ctx.restore();
       }
@@ -657,6 +768,7 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     update,
     render,
     getBridges,
+    handlePointerDown,
     setThroughput,
     getThroughput,
     getEffectiveThroughput,
