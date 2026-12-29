@@ -30,9 +30,9 @@
     {
       id: 4,
       name: "Hydra Core Matrix",
-      difficulty: "Hard",
+      difficulty: "Final",
       timeLimit: 60,
-      description: "Moving silt blockages, unstable flow, restricted canal section, and a 60s timer.",
+      description: "4 rotating filters, complex stress patterns, dynamic floodgates, and simultaneous chute balancing.",
     },
   ];
 
@@ -73,6 +73,7 @@
         siltEnabled: false,
         restrictedSection: false,
         unstableFlow: false,
+        floodgatesEnabled: false,
       });
     } else {
       world.setFlowConfig({
@@ -83,6 +84,7 @@
         siltEnabled: level >= 4,
         restrictedSection: level >= 4,
         unstableFlow: level >= 4,
+        floodgatesEnabled: level >= 4,
       });
     }
   }
