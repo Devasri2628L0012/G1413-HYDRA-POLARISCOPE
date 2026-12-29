@@ -71,6 +71,16 @@ body {
   backdrop-filter: blur(8px);
 }
 
+.hud-badge--warn {
+  border-color: rgba(251, 191, 36, 0.6);
+  color: #fde047;
+}
+
+.hud-badge--danger {
+  border-color: rgba(239, 68, 68, 0.75);
+  color: #fca5a5;
+}
+
 .hud-flow {
   display: inline-flex;
   align-items: center;

@@ -10,24 +10,28 @@
       id: 1,
       name: "Calm Tutorial",
       difficulty: "Tutorial",
+      timeLimit: null,
       description: "One polariscope, simple stress pattern, and gentle water flow.",
     },
     {
       id: 2,
-      name: "AND-Gate Polarity",
-      difficulty: "Basic",
-      description: "Align dual input beams through calibrated filters.",
+      name: "Split Delta Gates",
+      difficulty: "Moderate",
+      timeLimit: 75,
+      description: "Two simultaneous stress targets, split canal lanes, competing chutes, and a 75s timer.",
     },
     {
       id: 3,
       name: "XOR Phase Shift",
       difficulty: "Medium",
+      timeLimit: 90,
       description: "Balance alternating phase inversions and chute demands.",
     },
     {
       id: 4,
       name: "Hydra Core Matrix",
       difficulty: "Hard",
+      timeLimit: 105,
       description: "Stabilize all four polariscopes and dual output chutes.",
     },
   ];
@@ -37,6 +41,7 @@
     selectedLevel: 1,
     totalLevels: LEVELS.length,
     score: 0,
+    timeRemaining: null,
     angle: 0,
     pulseTime: 0,
     lastFrameTime: 0,
@@ -52,15 +57,17 @@
   const heldKeys = new Set();
 
   function initLevelArray(level) {
+    const levelDef = LEVELS[level - 1] || LEVELS[0];
     context.polariscopeArray = createPolariscopeArray(level);
     context.chuteSystem = createOutputChuteSystem(level);
+    context.timeRemaining = levelDef.timeLimit;
     context.alignTimer = 0;
     context.levelClearedTriggered = false;
 
     if (level === 1) {
-      world.setFlowConfig({ throughput: 0.5, turbulence: 0.45 });
+      world.setFlowConfig({ throughput: 0.5, turbulence: 0.45, splitLanes: false });
     } else {
-      world.setFlowConfig({ throughput: 1.0, turbulence: 1.0 });
+      world.setFlowConfig({ throughput: 1.0, turbulence: 1.0, splitLanes: true });
     }
   }
 
@@ -252,6 +259,7 @@
           level: context.level,
           totalLevels: context.totalLevels,
           score: context.score,
+          timeRemaining: context.timeRemaining,
           throughput: world.getThroughput(),
           splitRatio: context.chuteSystem.getSplitRatio(),
           onThroughputChange: (val) => world.setThroughput(val),
@@ -271,6 +279,16 @@
         context.angle += dt * (0.6 + context.level * 0.25);
         context.pulseTime += dt;
         world.update(dt);
+
+        if (context.timeRemaining !== null) {
+          context.timeRemaining = Math.max(0, context.timeRemaining - dt);
+          updateHUDTimer(context.timeRemaining);
+          if (context.timeRemaining <= 0) {
+            sound.playError();
+            stateManager.transition(GAME_STATES.GAME_OVER);
+            return;
+          }
+        }
 
         if (context.polariscopeArray) {
           const rotSpeed = 2.1; // rad/s

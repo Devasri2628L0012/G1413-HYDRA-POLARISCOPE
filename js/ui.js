@@ -296,12 +296,32 @@ function renderSoundSettingsPanel(
 /**
  * Renders the reusable gameplay HUD bar.
  */
+function formatTimer(seconds) {
+  if (seconds === null || seconds === undefined) return "Calm";
+  const clamped = Math.max(0, Math.ceil(seconds));
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
+}
+
+function updateHUDTimer(seconds) {
+  const el = document.getElementById("hud-timer");
+  if (!el) return;
+  el.textContent = `Time: ${formatTimer(seconds)}`;
+  el.classList.remove("hud-badge--warn", "hud-badge--danger");
+  if (seconds !== null && seconds !== undefined) {
+    if (seconds <= 8) el.classList.add("hud-badge--danger");
+    else if (seconds <= 18) el.classList.add("hud-badge--warn");
+  }
+}
+
 function renderHUD(
   container,
   {
     level,
     totalLevels,
     score,
+    timeRemaining = null,
     throughput = 1.0,
     splitRatio = 0.5,
     onThroughputChange,
@@ -317,6 +337,10 @@ function renderHUD(
   const left = createElement("div", "hud-group");
   left.appendChild(createElement("span", "hud-badge", `Level ${level} / ${totalLevels}`));
   left.appendChild(createElement("span", "hud-badge", `Score: ${score}`));
+
+  const timerBadge = createElement("span", "hud-badge", `Time: ${formatTimer(timeRemaining)}`);
+  timerBadge.id = "hud-timer";
+  left.appendChild(timerBadge);
 
   if (onThroughputChange) {
     const flowControl = createElement("div", "hud-flow");

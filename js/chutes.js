@@ -9,8 +9,8 @@ function createOutputChuteSystem(level = 1) {
       b: { label: "CHUTE B", targetMin: 0.15, targetMax: 0.4, safeLimit: 0.95 },
     },
     {
-      a: { label: "CHUTE A", targetMin: 0.4, targetMax: 0.7, safeLimit: 1.05 },
-      b: { label: "CHUTE B", targetMin: 0.4, targetMax: 0.7, safeLimit: 1.05 },
+      a: { label: "CHUTE A", targetMin: 0.62, targetMax: 0.82, safeLimit: 0.96 },
+      b: { label: "CHUTE B", targetMin: 0.42, targetMax: 0.62, safeLimit: 0.84 },
     },
     {
       a: { label: "CHUTE A", targetMin: 0.45, targetMax: 0.72, safeLimit: 1.0 },

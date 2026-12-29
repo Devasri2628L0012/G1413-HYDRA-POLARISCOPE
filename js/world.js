@@ -6,6 +6,7 @@ function createDeltaWorldRenderer(initialFlow = {}) {
   const flowConfig = {
     throughput: typeof initialFlow.throughput === "number" ? initialFlow.throughput : 1.0,
     turbulence: typeof initialFlow.turbulence === "number" ? initialFlow.turbulence : 1.0,
+    splitLanes: Boolean(initialFlow.splitLanes),
     baseParticleSpeed: 0.14,
   };
 
@@ -30,6 +31,9 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     if (typeof partial.throughput === "number") setThroughput(partial.throughput);
     if (typeof partial.turbulence === "number") {
       flowConfig.turbulence = Math.max(0.2, Math.min(2.5, partial.turbulence));
+    }
+    if (typeof partial.splitLanes === "boolean") {
+      flowConfig.splitLanes = partial.splitLanes;
     }
   }
 
@@ -144,11 +148,28 @@ function createDeltaWorldRenderer(initialFlow = {}) {
       ctx.stroke();
       ctx.restore();
 
+      // Split canal lane divider (dual parallel lanes when enabled)
+      if (flowConfig.splitLanes) {
+        ctx.save();
+        ctx.setLineDash([10, 10]);
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // Animated water particles drifting along each braided canal
       for (let p = 0; p < canal.particles; p += 1) {
         const u = (phase * flowConfig.baseParticleSpeed * canal.flowRate + p / canal.particles) % 1;
         const px = -20 + u * (width + 40);
-        const py = getCanalY(canal, px, width, height, phase) + Math.sin(u * 14 + p) * (canal.width * 0.16);
+        const laneOffset = flowConfig.splitLanes
+          ? (p % 2 === 0 ? -1 : 1) * (canal.width * 0.24)
+          : Math.sin(u * 14 + p) * (canal.width * 0.16);
+        const py = getCanalY(canal, px, width, height, phase) + laneOffset;
         ctx.fillStyle = `rgba(186, 230, 253, ${0.42 + tpNorm * 0.45})`;
         ctx.beginPath();
         ctx.arc(px, py, 2 + tpNorm * 1.5, 0, Math.PI * 2);
