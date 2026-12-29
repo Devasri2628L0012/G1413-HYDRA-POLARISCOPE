@@ -36,14 +36,24 @@
     lastFrameTime: 0,
     menuView: "MAIN",
     pointer: { x: -9999, y: -9999 },
+    polariscopeArray: null,
+    alignTimer: 0,
+    levelClearedTriggered: false,
   };
 
   const stateManager = createStateManager(context);
+
+  function initLevelArray(level) {
+    context.polariscopeArray = createPolariscopeArray(level);
+    context.alignTimer = 0;
+    context.levelClearedTriggered = false;
+  }
 
   function resetRun(startLevel = context.selectedLevel) {
     context.level = startLevel;
     context.score = 0;
     context.angle = 0;
+    initLevelArray(startLevel);
   }
 
   function completeCurrentLevel() {
@@ -219,6 +229,9 @@
     .register(GAME_STATES.PLAYING, {
       onEnter() {
         hideOverlay(overlayEl);
+        if (!context.polariscopeArray) {
+          initLevelArray(context.level);
+        }
         renderHUD(hudEl, {
           level: context.level,
           totalLevels: context.totalLevels,
@@ -237,6 +250,16 @@
       onUpdate(dt) {
         context.angle += dt * (0.6 + context.level * 0.25);
         context.pulseTime += dt;
+
+        if (context.polariscopeArray && context.polariscopeArray.isAllAligned()) {
+          context.alignTimer += dt;
+          if (!context.levelClearedTriggered && context.alignTimer >= 0.65) {
+            context.levelClearedTriggered = true;
+            completeCurrentLevel();
+          }
+        } else {
+          context.alignTimer = 0;
+        }
       },
       onRender(ctx, width, height) {
         view.clear("#0b0f14");
@@ -246,11 +269,20 @@
           polariscopeAlpha: 1,
         });
 
+        if (context.polariscopeArray) {
+          const bridges = world.getBridges(width, height, context.pulseTime);
+          context.polariscopeArray.render(ctx, bridges, width, height, context.pulseTime);
+        }
+
         ctx.save();
         ctx.fillStyle = "#94a3b8";
-        ctx.font = "13px system-ui, -apple-system, sans-serif";
+        ctx.font = "12px system-ui, -apple-system, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("Press P or Esc to pause", width / 2, height - 28);
+        ctx.fillText(
+          "Drag/scroll cross filters to reveal hidden bridge stress lines • A/D or ←/→ rotate • Tab switch • P/Esc pause",
+          width / 2,
+          height - 22
+        );
         ctx.restore();
       },
     })
@@ -282,6 +314,7 @@
               onClick: () => {
                 sound.playClick();
                 context.angle = 0;
+                initLevelArray(context.level);
                 stateManager.transition(GAME_STATES.PLAYING);
               },
             },
@@ -327,6 +360,7 @@
                 sound.playStart();
                 context.level += 1;
                 context.angle = 0;
+                initLevelArray(context.level);
                 stateManager.transition(GAME_STATES.PLAYING);
               },
             },
@@ -444,13 +478,42 @@
       },
     });
 
-  // Track pointer for interactive circuit nodes on canvas
+  // Pointer interaction for circuit background & rotatable polariscope cross filters
+  view.canvas.addEventListener("pointerdown", (event) => {
+    if (!stateManager.is(GAME_STATES.PLAYING) || !context.polariscopeArray) return;
+    const bridges = world.getBridges(view.width, view.height, context.pulseTime);
+    if (context.polariscopeArray.handlePointerDown(event.clientX, event.clientY, bridges, view.width, view.height)) {
+      sound.playClick();
+    }
+  });
+
   window.addEventListener("pointermove", (event) => {
     context.pointer.x = event.clientX;
     context.pointer.y = event.clientY;
+    if (stateManager.is(GAME_STATES.PLAYING) && context.polariscopeArray) {
+      const bridges = world.getBridges(view.width, view.height, context.pulseTime);
+      context.polariscopeArray.handlePointerMove(event.clientX, event.clientY, bridges, view.width, view.height);
+    }
   });
 
-  // Keyboard shortcut for Pause / Resume
+  window.addEventListener("pointerup", () => {
+    if (context.polariscopeArray) {
+      context.polariscopeArray.handlePointerUp();
+    }
+  });
+
+  view.canvas.addEventListener(
+    "wheel",
+    (event) => {
+      if (!stateManager.is(GAME_STATES.PLAYING) || !context.polariscopeArray) return;
+      event.preventDefault();
+      const bridges = world.getBridges(view.width, view.height, context.pulseTime);
+      context.polariscopeArray.handleWheel(event.clientX, event.clientY, event.deltaY, bridges, view.width, view.height);
+    },
+    { passive: false }
+  );
+
+  // Keyboard shortcuts for Pause/Resume & Polariscope rotation
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" || event.key === "p" || event.key === "P") {
       if (stateManager.is(GAME_STATES.PLAYING)) {
@@ -460,6 +523,19 @@
         sound.playClick();
         stateManager.transition(GAME_STATES.PLAYING);
       }
+      return;
+    }
+
+    if (!stateManager.is(GAME_STATES.PLAYING) || !context.polariscopeArray) return;
+
+    if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
+      context.polariscopeArray.rotateSelected(-0.08);
+    } else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") {
+      context.polariscopeArray.rotateSelected(0.08);
+    } else if (event.key === "Tab") {
+      event.preventDefault();
+      sound.playHover();
+      context.polariscopeArray.selectNext();
     }
   });
 
