@@ -22,6 +22,25 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     { id: 2, canalIndex: 2, xFrac: 0.52, freq: 0.7, phase: 2.1, silted: false, siltTimer: 0, cooldown: 9.0, flushFlash: 0 },
   ];
 
+  // Physics-driven water particles for collision detection
+  const waterParticles = [];
+  const PARTICLES_PER_CANAL = 14;
+  for (let c = 0; c < canalDefs.length; c += 1) {
+    for (let i = 0; i < PARTICLES_PER_CANAL; i += 1) {
+      waterParticles.push({
+        canalIndex: c,
+        xFrac: i / PARTICLES_PER_CANAL,
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: (Math.random() - 0.5) * 18,
+        radius: 2.6,
+        ripple: 0,
+        initialized: false,
+      });
+    }
+  }
+
   const siltBlockages = [
     { canalIndex: 0, phaseOffset: 0.1, speed: 0.09, length: 42 },
     { canalIndex: 1, phaseOffset: 0.55, speed: 0.12, length: 48 },
@@ -115,7 +134,110 @@ function createDeltaWorldRenderer(initialFlow = {}) {
     return { ...flowConfig };
   }
 
-  function update(dt) {
+  function updateParticles(dt, width, height) {
+    if (!width || !height) return;
+    const tp = flowConfig.throughput;
+
+    for (const p of waterParticles) {
+      const canal = canalDefs[p.canalIndex];
+      if (!p.initialized) {
+        p.x = p.xFrac * width;
+        p.y = getCanalY(canal, p.x, width, height, flowPhase);
+        p.vx = canal.speed * 1.6 * tp;
+        p.initialized = true;
+      }
+
+      // Advance particle along canal flow
+      const targetVx = canal.speed * 1.75 * canal.flowRate * tp;
+      p.vx += (targetVx - p.vx) * Math.min(1, dt * 4);
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.ripple = Math.max(0, p.ripple - dt * 2.5);
+
+      // Wrap around screen horizontally
+      if (p.x > width + 20) {
+        p.x = -16;
+        p.y = getCanalY(canal, p.x, width, height, flowPhase) + (Math.random() - 0.5) * canal.width * 0.4;
+        p.vy = (Math.random() - 0.5) * 16;
+      } else if (p.x < -24) {
+        p.x = -16;
+        p.vx = Math.abs(targetVx);
+      }
+
+      // 1. Canal boundary collision detection (including restricted bottleneck)
+      const yCenter = getCanalY(canal, p.x, width, height, flowPhase);
+      const inRestricted =
+        flowConfig.restrictedSection &&
+        Math.abs(p.x - width * 0.58) <= Math.max(38, width * 0.045);
+      const halfW = canal.width * (inRestricted ? 0.28 : 0.44);
+
+      if (p.y - p.radius < yCenter - halfW) {
+        p.y = yCenter - halfW + p.radius;
+        p.vy = Math.abs(p.vy) * 0.7 + 10;
+        p.ripple = 1;
+      } else if (p.y + p.radius > yCenter + halfW) {
+        p.y = yCenter + halfW - p.radius;
+        p.vy = -Math.abs(p.vy) * 0.7 - 10;
+        p.ripple = 1;
+      }
+
+      // 2. Floodgate collision detection
+      if (flowConfig.floodgatesEnabled) {
+        for (const gate of floodgates) {
+          if (gate.canalIndex !== p.canalIndex) continue;
+          const gx = width * gate.xFrac;
+          const gy = getCanalY(canal, gx, width, height, flowPhase);
+          const openness = getFloodgateOpenness(gate, flowPhase);
+          const gap = canal.width * 0.48 * openness;
+
+          if (Math.abs(p.x - gx) < 8 + p.radius && Math.abs(p.y - gy) > gap - p.radius) {
+            // Deflect off closed gate leaf toward center gap
+            p.x = gx - (8 + p.radius);
+            p.vx = -Math.abs(p.vx) * 0.35;
+            p.vy += p.y > gy ? -45 : 45;
+            p.ripple = 1;
+          }
+        }
+      }
+
+      // 3. Environment obstacle collision: Moving silt blockages
+      if (flowConfig.siltEnabled) {
+        for (const silt of siltBlockages) {
+          if (silt.canalIndex !== p.canalIndex) continue;
+          const u = (flowPhase * silt.speed + silt.phaseOffset) % 1;
+          const sx = -30 + u * (width + 60);
+          const sy = getCanalY(canal, sx, width, height, flowPhase);
+          const halfSiltL = silt.length * 0.5 + p.radius;
+          const halfSiltH = canal.width * 0.34 + p.radius;
+
+          if (Math.abs(p.x - sx) < halfSiltL && Math.abs(p.y - sy) < halfSiltH) {
+            p.vy += p.y >= sy ? 55 : -55;
+            p.vx *= 0.65;
+            p.ripple = 1;
+          }
+        }
+      }
+
+      // 4. Environment obstacle collision: Central polariscope pier
+      const cx = width / 2;
+      const cy = height / 2;
+      const pierRadius = Math.min(width, height) * 0.075;
+      const dx = p.x - cx;
+      const dy = p.y - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0 && dist < pierRadius + p.radius) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        p.x = cx + nx * (pierRadius + p.radius + 1);
+        p.y = cy + ny * (pierRadius + p.radius + 1);
+        p.vx += nx * 40;
+        p.vy += ny * 40;
+        p.ripple = 1;
+      }
+    }
+  }
+
+  function update(dt, width = 0, height = 0) {
     flowPhase += dt * flowConfig.throughput;
 
     if (flowConfig.floodgatesEnabled) {
@@ -136,6 +258,8 @@ function createDeltaWorldRenderer(initialFlow = {}) {
         }
       }
     }
+
+    updateParticles(dt, width, height);
   }
 
   function getCanalY(canal, x, width, height, phase) {
@@ -257,18 +381,24 @@ function createDeltaWorldRenderer(initialFlow = {}) {
         ctx.restore();
       }
 
-      // Animated water particles drifting along each braided canal
-      for (let p = 0; p < canal.particles; p += 1) {
-        const u = (phase * flowConfig.baseParticleSpeed * canal.flowRate + p / canal.particles) % 1;
-        const px = -20 + u * (width + 40);
-        const laneOffset = flowConfig.splitLanes
-          ? (p % 2 === 0 ? -1 : 1) * (canal.width * 0.24)
-          : Math.sin(u * 14 + p) * (canal.width * 0.16);
-        const py = getCanalY(canal, px, width, height, phase) + laneOffset;
-        ctx.fillStyle = `rgba(186, 230, 253, ${0.42 + tpNorm * 0.45})`;
+      // Render physics-driven water particles & collision ripples
+      for (const p of waterParticles) {
+        if (p.canalIndex !== canalDefs.indexOf(canal) || !p.initialized) continue;
+        ctx.fillStyle =
+          p.ripple > 0.2
+            ? `rgba(253, 224, 71, ${0.45 + p.ripple * 0.5})`
+            : `rgba(186, 230, 253, ${0.45 + tpNorm * 0.45})`;
         ctx.beginPath();
-        ctx.arc(px, py, 2 + tpNorm * 1.5, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, p.radius + tpNorm * 1.1, 0, Math.PI * 2);
         ctx.fill();
+
+        if (p.ripple > 0.15) {
+          ctx.strokeStyle = `rgba(125, 211, 252, ${p.ripple * 0.65})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius + (1 - p.ripple) * 7, 0, Math.PI * 2);
+          ctx.stroke();
+        }
       }
     }
 

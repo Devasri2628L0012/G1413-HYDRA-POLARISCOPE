@@ -311,7 +311,7 @@
       onUpdate(dt) {
         context.angle += dt * 0.35;
         context.pulseTime += dt;
-        world.update(dt);
+        world.update(dt, view.width, view.height);
       },
       onRender(ctx, width, height) {
         view.clear("#0b0f14");
@@ -352,7 +352,7 @@
       onUpdate(dt) {
         context.angle += dt * (0.6 + context.level * 0.25);
         context.pulseTime += dt;
-        world.update(dt);
+        world.update(dt, view.width, view.height);
 
         if (context.timeRemaining !== null) {
           context.timeRemaining = Math.max(0, context.timeRemaining - dt);
@@ -648,7 +648,7 @@
       onUpdate(dt) {
         context.angle += dt * 0.5;
         context.pulseTime += dt;
-        world.update(dt);
+        world.update(dt, view.width, view.height);
       },
       onRender(ctx, width, height) {
         view.clear("#0b0f14");
